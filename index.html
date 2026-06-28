@@ -1,0 +1,2837 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>概念生成训练系统</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+    .page { display: none !important; }
+    .page.active { display: block !important; }
+    #page-login.active, #page-register.active, #page-forgot-password.active { display: flex !important; }
+    .card { background: white; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); transition: all 0.2s; border: 1px solid transparent; }
+    .card:hover { border-color: #f3f4f6; }
+    .btn-primary { background: linear-gradient(135deg, #0d9488 0%, #059669 100%); color: white; }
+    .btn-primary:hover { opacity: 0.95; }
+    .input { width: 100%; padding: 10px 14px; border: 1px solid #e5e7eb; border-radius: 8px; font-size: 15px; outline: none; transition: all 0.2s; }
+    .input:focus { border-color: #0d9488; box-shadow: 0 0 0 3px rgba(13,148,136,0.1); }
+    .textarea { width: 100%; padding: 10px 14px; border: 1px solid #e5e7eb; border-radius: 8px; font-size: 15px; outline: none; resize: vertical; min-height: 80px; }
+    .textarea:focus { border-color: #0d9488; box-shadow: 0 0 0 3px rgba(13,148,136,0.1); }
+    .tag { font-size: 12px; padding: 2px 8px; border-radius: 4px; font-weight: 500; display: inline-block; }
+    .tag-green { background: #d1fae5; color: #065f46; }
+    .tag-blue { background: #dbeafe; color: #1e40af; }
+    .tag-orange { background: #ffedd5; color: #9a3412; }
+    .tag-gray { background: #f3f4f6; color: #4b5563; }
+    .tag-purple { background: #f3e8ff; color: #6b21a8; }
+    .progress-bar { height: 6px; background: #e5e7eb; border-radius: 3px; overflow: hidden; }
+    .progress-fill { height: 100%; background: #0d9488; transition: width 0.3s; }
+    .bottom-btn { position: fixed; bottom: 0; left: 0; width: 100%; background: white; padding: 12px 16px; border-top: 1px solid #e5e7eb; z-index: 50; display: flex; flex-direction: column; gap: 0.5rem; }
+    .safe-area { padding-bottom: 100px; }
+    .chart-container { width: 100%; height: 240px; }
+
+    @media (min-width: 1024px) {
+      .bottom-btn { position: static; width: auto; padding: 0; border: none; margin-top: 1.5rem; flex-direction: row; justify-content: flex-end; gap: 0.75rem; background: transparent; }
+      .bottom-btn button { width: auto; min-width: 140px; }
+      .safe-area { padding-bottom: 0 !important; }
+    }
+
+    .secondary-header {
+      background: #f9fafb;
+      padding: 12px 16px;
+      border-bottom: 1px solid #e5e7eb;
+      display: flex;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      margin-bottom: 16px;
+    }
+    .secondary-header h2 {
+      font-size: 16px;
+      font-weight: 500;
+      color: #4b5563;
+    }
+    .secondary-header .back-btn {
+      color: #9ca3af;
+      margin-right: 12px;
+      background: none;
+      border: none;
+      padding: 4px;
+    }
+
+    .hint-btn {
+      padding: 6px 0;
+      border-radius: 8px;
+      border: 1px dashed #cbd5e1;
+      color: #64748b;
+      font-size: 12px;
+      background: white;
+      transition: all 0.2s;
+      flex: 1;
+      text-align: center;
+    }
+    .hint-btn:hover:not(:disabled) {
+      border-color: #0d9488;
+      color: #0d9488;
+      background: #f0fdfa;
+    }
+    .hint-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      border-style: solid;
+      border-color: #e5e7eb;
+      color: #9ca3af;
+    }
+  </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+  <!-- 电脑端侧边栏 -->
+  <aside id="desktop-sidebar" class="hidden fixed left-0 top-0 h-full w-64 bg-white border-r border-gray-200 z-30 overflow-y-auto">
+    <div class="p-6">
+      <div class="flex items-center gap-3 mb-8">
+        <div class="w-10 h-10 bg-teal-600 rounded-xl flex items-center justify-center text-white shadow-md"><i class="fa-solid fa-cube"></i></div>
+        <div>
+          <h1 class="font-bold text-gray-800 text-lg leading-tight">概念训练系统</h1>
+          <p class="text-xs text-gray-500 mt-0.5" id="sidebar-role-text">未登录</p>
+        </div>
+      </div>
+      <nav id="sidebar-nav" class="space-y-1"></nav>
+      <div class="mt-8 pt-6 border-t border-gray-100">
+        <button onclick="APP.logout()" type="button" class="flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50 rounded-lg w-full transition-colors">
+          <i class="fa-solid fa-arrow-right-from-bracket w-5 text-center"></i> 退出登录
+        </button>
+      </div>
+      <div class="mt-4 pt-4 border-t border-gray-100 text-center">
+        <p class="text-[10px] text-gray-400 leading-relaxed">
+          © 滇池学院 巫新洁老师及其团队<br>
+          <a href="mailto:621728140@qq.com" class="text-teal-600 hover:underline">621728140@qq.com</a>
+        </p>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 登录页 -->
+  <div id="page-login" class="page active min-h-screen items-center justify-center p-4 bg-gradient-to-br from-slate-50 to-gray-100">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-lg border border-gray-100 p-8 lg:p-10">
+      <div class="text-center mb-8">
+        <div class="w-20 h-20 bg-teal-600 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg"><i class="fa-solid fa-cube text-white text-3xl"></i></div>
+        <h1 class="text-2xl font-bold text-gray-800">概念生成训练系统</h1>
+        <p class="text-gray-500 text-sm mt-2">城乡规划 · 城市设计 · 建筑学 · 风景园林</p>
+      </div>
+      <div class="space-y-5">
+        <div>
+          <label class="text-sm font-medium text-gray-700 mb-1.5 block">账号</label>
+          <input type="text" id="login-account" class="input" placeholder="请输入账号" value="student1">
+        </div>
+        <div>
+          <label class="text-sm font-medium text-gray-700 mb-1.5 block">密码</label>
+          <input type="password" id="login-password" class="input" placeholder="请输入密码" value="123456">
+        </div>
+        <div class="flex bg-gray-100 rounded-lg p-1">
+          <button type="button" onclick="APP.setRole('student')" id="role-student" class="flex-1 py-2.5 text-sm rounded-md bg-white shadow-sm text-teal-700 font-medium transition">学生</button>
+          <button type="button" onclick="APP.setRole('teacher')" id="role-teacher" class="flex-1 py-2.5 text-sm rounded-md text-gray-500 font-medium transition">教师</button>
+        </div>
+        <button type="button" onclick="APP.login()" class="btn-primary w-full py-3 rounded-xl font-medium shadow-lg shadow-teal-200 text-base">登录</button>
+        <div class="flex gap-2">
+          <button type="button" onclick="APP.guestLogin()" class="flex-1 py-2.5 rounded-xl border border-gray-200 text-gray-600 text-sm font-medium bg-white hover:bg-gray-50 transition">游客访问</button>
+          <button type="button" onclick="APP.goToForgot()" class="flex-1 py-2.5 rounded-xl border border-gray-200 text-gray-600 text-sm font-medium bg-white hover:bg-gray-50 transition">忘记密码</button>
+        </div>
+        <div class="text-center pt-2">
+          <p class="text-sm text-gray-500">还没有账号？ <button type="button" onclick="APP.goToRegister()" class="text-teal-600 font-medium hover:underline">立即注册</button></p>
+        </div>
+        <div id="recent-accounts-area" class="hidden pt-4 border-t border-gray-100">
+          <p class="text-xs text-gray-400 mb-2 text-center">最近登录</p>
+          <div id="recent-accounts" class="flex flex-wrap gap-2 justify-center"></div>
+        </div>
+        <div class="mt-4 pt-4 border-t border-gray-100 text-center">
+          <p class="text-xs text-gray-400">© 滇池学院 巫新洁老师及其团队</p>
+          <p class="text-xs text-gray-400 mt-1">联系邮箱：<a href="mailto:621728140@qq.com" class="text-teal-600 hover:underline">621728140@qq.com</a></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 注册页 -->
+  <div id="page-register" class="page min-h-screen items-center justify-center p-4 bg-gradient-to-br from-slate-50 to-gray-100">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-lg border border-gray-100 p-8 lg:p-10">
+      <div class="text-center mb-6">
+        <h2 class="text-2xl font-bold text-gray-800">注册账号</h2>
+        <p class="text-sm text-gray-500 mt-1">创建新账号开始使用</p>
+      </div>
+      <div class="space-y-5">
+        <div><label class="text-sm font-medium text-gray-700 mb-1.5 block">账号</label><input type="text" id="reg-account" class="input" placeholder="请输入账号"></div>
+        <div><label class="text-sm font-medium text-gray-700 mb-1.5 block">密码</label><input type="password" id="reg-password" class="input" placeholder="请输入密码"></div>
+        <div><label class="text-sm font-medium text-gray-700 mb-1.5 block">确认密码</label><input type="password" id="reg-password2" class="input" placeholder="请再次输入密码"></div>
+        <div>
+          <label class="text-sm font-medium text-gray-700 mb-1.5 block">角色</label>
+          <div class="flex bg-gray-100 rounded-lg p-1 mb-2">
+            <button type="button" onclick="APP.setRegRole('student')" id="reg-role-student" class="flex-1 py-2 text-sm rounded-md bg-white shadow-sm text-teal-700 font-medium transition">学生</button>
+            <button type="button" onclick="APP.setRegRole('teacher')" id="reg-role-teacher" class="flex-1 py-2 text-sm rounded-md text-gray-500 font-medium transition">教师</button>
+          </div>
+          <input type="hidden" id="reg-role" value="student">
+        </div>
+        <button type="button" onclick="APP.register()" class="btn-primary w-full py-3 rounded-xl font-medium shadow-lg shadow-teal-200 text-base">注册</button>
+        <div class="text-center pt-2">
+          <p class="text-sm text-gray-500">已有账号？ <button type="button" onclick="APP.goToLogin()" class="text-teal-600 font-medium hover:underline">直接登录</button></p>
+        </div>
+        <div class="mt-4 pt-4 border-t border-gray-100 text-center">
+          <p class="text-xs text-gray-400">© 滇池学院 巫新洁老师及其团队</p>
+          <p class="text-xs text-gray-400 mt-1">联系邮箱：<a href="mailto:621728140@qq.com" class="text-teal-600 hover:underline">621728140@qq.com</a></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 忘记密码页 -->
+  <div id="page-forgot-password" class="page min-h-screen items-center justify-center p-4 bg-gradient-to-br from-slate-50 to-gray-100">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-lg border border-gray-100 p-8 lg:p-10">
+      <div class="text-center mb-6">
+        <h2 class="text-2xl font-bold text-gray-800">重置密码</h2>
+        <p class="text-sm text-gray-500 mt-1">验证账号后重置为默认密码</p>
+      </div>
+      <div class="space-y-5">
+        <div><label class="text-sm font-medium text-gray-700 mb-1.5 block">账号</label><input type="text" id="forgot-account" class="input" placeholder="请输入要重置的账号"></div>
+        <button type="button" onclick="APP.resetPassword()" class="btn-primary w-full py-3 rounded-xl font-medium shadow-lg shadow-teal-200 text-base">重置密码</button>
+        <div class="text-center pt-2">
+          <p class="text-sm text-gray-500">想起密码了？ <button type="button" onclick="APP.goToLogin()" class="text-teal-600 font-medium hover:underline">返回登录</button></p>
+        </div>
+        <div class="mt-4 pt-4 border-t border-gray-100 text-center">
+          <p class="text-xs text-gray-400">© 滇池学院 巫新洁老师及其团队</p>
+          <p class="text-xs text-gray-400 mt-1">联系邮箱：<a href="mailto:621728140@qq.com" class="text-teal-600 hover:underline">621728140@qq.com</a></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 主内容区 -->
+  <main id="app-wrapper" class="min-h-screen bg-gray-50">
+
+    <!-- 学生首页 -->
+    <div id="page-student-home" class="page min-h-screen">
+      <div class="lg:hidden bg-white p-4 shadow-sm flex items-center justify-between sticky top-0 z-10">
+        <h2 class="text-lg font-bold">首页</h2>
+        <div onclick="APP.navigate('profile')" class="w-8 h-8 bg-teal-100 rounded-full flex items-center justify-center text-teal-700 cursor-pointer"><i class="fa-solid fa-user text-sm"></i></div>
+      </div>
+      <div class="p-4 lg:p-8 max-w-6xl mx-auto">
+        <div class="hidden lg:flex items-center justify-between mb-6">
+          <h2 class="text-2xl font-bold text-gray-800">学生首页</h2>
+          <div onclick="APP.navigate('profile')" class="flex items-center gap-2 text-gray-500 hover:text-teal-600 cursor-pointer transition"><i class="fa-solid fa-user"></i> <span class="text-sm">个人信息</span></div>
+        </div>
+        <div class="bg-gradient-to-br from-teal-600 to-emerald-600 text-white p-6 lg:p-8 rounded-2xl mb-6 shadow-lg">
+          <div class="flex justify-between items-start mb-4">
+            <div>
+              <p class="text-teal-100 text-sm mb-1">欢迎回来</p>
+              <h2 class="text-2xl lg:text-3xl font-bold" id="student-name">同学</h2>
+            </div>
+          </div>
+          <div class="flex gap-4 mt-4">
+            <div class="bg-white/20 backdrop-blur rounded-xl px-5 py-3 flex-1">
+              <p class="text-xs text-teal-100">练习次数</p>
+              <p class="text-xl font-bold" id="stat-practice">0</p>
+            </div>
+            <div class="bg-white/20 backdrop-blur rounded-xl px-5 py-3 flex-1">
+              <p class="text-xs text-teal-100">综合准确率</p>
+              <p class="text-xl font-bold" id="stat-accuracy">0%</p>
+            </div>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          <div class="card p-5 flex flex-col items-center gap-3 cursor-pointer hover:border-teal-200" onclick="APP.navigate('practice-select')">
+            <div class="w-14 h-14 bg-teal-50 rounded-xl flex items-center justify-center text-teal-600"><i class="fa-solid fa-book-open text-2xl"></i></div>
+            <span class="text-sm font-medium text-gray-700">练习模块</span>
+          </div>
+          <div class="card p-5 flex flex-col items-center gap-3 cursor-pointer hover:border-orange-200" onclick="APP.navigate('pk-lobby')">
+            <div class="w-14 h-14 bg-orange-50 rounded-xl flex items-center justify-center text-orange-600"><i class="fa-solid fa-bolt text-2xl"></i></div>
+            <span class="text-sm font-medium text-gray-700">PK模块</span>
+          </div>
+          <div class="card p-5 flex flex-col items-center gap-3 cursor-pointer hover:border-blue-200" onclick="APP.navigate('exam-list')">
+            <div class="w-14 h-14 bg-blue-50 rounded-xl flex items-center justify-center text-blue-600"><i class="fa-solid fa-file-pen text-2xl"></i></div>
+            <span class="text-sm font-medium text-gray-700">考试模块</span>
+          </div>
+          <div class="card p-5 flex flex-col items-center gap-3 cursor-pointer hover:border-purple-200" onclick="APP.navigate('history')">
+            <div class="w-14 h-14 bg-purple-50 rounded-xl flex items-center justify-center text-purple-600"><i class="fa-solid fa-clock-rotate-left text-2xl"></i></div>
+            <span class="text-sm font-medium text-gray-700">历史记录</span>
+          </div>
+          <div class="card p-5 flex flex-col items-center gap-3 cursor-pointer hover:border-pink-200" onclick="APP.navigate('favorites')">
+            <div class="w-14 h-14 bg-pink-50 rounded-xl flex items-center justify-center text-pink-600"><i class="fa-solid fa-star text-2xl"></i></div>
+            <span class="text-sm font-medium text-gray-700">收藏与错题</span>
+          </div>
+          <div class="card p-5 flex flex-col items-center gap-3 cursor-pointer hover:border-yellow-200" onclick="APP.navigate('ranking')">
+            <div class="w-14 h-14 bg-yellow-50 rounded-xl flex items-center justify-center text-yellow-600"><i class="fa-solid fa-trophy text-2xl"></i></div>
+            <span class="text-sm font-medium text-gray-700">排行榜</span>
+          </div>
+        </div>
+        <div class="mt-8 text-center">
+          <p class="text-xs text-gray-400">© 滇池学院 巫新洁老师及其团队</p>
+          <p class="text-xs text-gray-400 mt-1">联系邮箱：<a href="mailto:621728140@qq.com" class="text-teal-600 hover:underline">621728140@qq.com</a></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 练习选择 -->
+    <div id="page-practice-select" class="page min-h-screen">
+      <div class="lg:hidden secondary-header">
+        <button onclick="APP.navigate('student-home')" class="back-btn"><i class="fa-solid fa-arrow-left"></i></button>
+        <h2>练习模块</h2>
+      </div>
+      <div class="p-4 lg:p-8 max-w-4xl mx-auto">
+        <div class="hidden lg:block mb-6">
+          <h2 class="text-2xl font-bold text-gray-800">练习模块</h2>
+          <p class="text-sm text-gray-500 mt-1">先选择主题单元，再选择练习类型</p>
+        </div>
+
+        <!-- 第一步：主题单元选择 -->
+        <div id="practice-theme-selection">
+          <h3 class="font-bold text-gray-800 mb-4">选择主题单元</h3>
+          <div id="practice-theme-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+
+        <!-- 第二步：练习类型选择 -->
+        <div id="practice-type-selection" class="hidden">
+          <div class="flex items-center gap-3 mb-6">
+            <button onclick="APP.backToThemeSelection()" class="text-gray-500 hover:text-gray-700 bg-gray-100 w-8 h-8 rounded-lg flex items-center justify-center">
+              <i class="fa-solid fa-arrow-left"></i>
+            </button>
+            <div>
+              <h3 class="font-bold text-gray-800" id="selected-theme-name">主题</h3>
+              <p class="text-xs text-gray-500">请选择该主题下的练习类型</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="card p-6 cursor-pointer hover:border-teal-200" onclick="APP.startPractice('recognize')">
+              <div class="flex items-center gap-4">
+                <div class="w-14 h-14 bg-teal-50 rounded-xl flex items-center justify-center text-teal-600"><i class="fa-solid fa-eye text-2xl"></i></div>
+                <div class="flex-1">
+                  <h3 class="font-bold text-gray-800 text-lg">识别练习</h3>
+                  <p class="text-sm text-gray-500 mt-1">主题单元 → 具体策略</p>
+                  <p class="text-xs text-gray-400 mt-1">根据形态描述，识别对应的设计策略</p>
+                </div>
+                <i class="fa-solid fa-chevron-right text-gray-300"></i>
+              </div>
+            </div>
+            <div class="card p-6 cursor-pointer hover:border-blue-200" onclick="APP.startPractice('translate')">
+              <div class="flex items-center gap-4">
+                <div class="w-14 h-14 bg-blue-50 rounded-xl flex items-center justify-center text-blue-600"><i class="fa-solid fa-shapes text-2xl"></i></div>
+                <div class="flex-1">
+                  <h3 class="font-bold text-gray-800 text-lg">转译练习</h3>
+                  <p class="text-sm text-gray-500 mt-1">具体策略 → 空间形态转译</p>
+                  <p class="text-xs text-gray-400 mt-1">根据策略名称，转译对应的形态关键词</p>
+                </div>
+                <i class="fa-solid fa-chevron-right text-gray-300"></i>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 练习答题 -->
+    <div id="page-practice-answer" class="page min-h-screen bg-gray-100">
+      <div class="bg-white p-4 shadow-sm lg:shadow lg:rounded-xl flex items-center justify-between mb-4 lg:mb-6 lg:mx-8 lg:mt-8 lg:max-w-4xl lg:mx-auto">
+        <button onclick="APP.quitPractice()" class="text-gray-500"><i class="fa-solid fa-arrow-left"></i></button>
+        <span class="text-sm font-medium text-gray-600 lg:text-base lg:font-bold">第 <span id="practice-current">1</span>/<span id="practice-total">10</span> 题</span>
+        <button onclick="APP.toggleFavorite()" class="text-gray-400 hover:text-pink-500 transition" id="btn-fav"><i class="fa-regular fa-heart"></i></button>
+      </div>
+      <div class="px-4 lg:px-8 pb-4 lg:pb-8 max-w-4xl mx-auto">
+        <div class="hidden lg:flex items-center justify-between mb-2">
+          <span class="text-xs text-gray-500" id="practice-theme">主题</span>
+          <span class="text-sm font-mono text-orange-600 font-bold" id="practice-timer-lg">10:00</span>
+        </div>
+        <div class="progress-bar mb-4 lg:mb-6"><div class="progress-fill" id="practice-progress" style="width:10%"></div></div>
+        <div class="card p-6 mb-4 lg:mb-6">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs text-teal-600 font-medium px-2 py-1 bg-teal-50 rounded" id="practice-type-tag">识别练习</span>
+            <span class="lg:hidden text-xs text-gray-500" id="practice-theme-mobile">主题</span>
+          </div>
+          <div id="skip-notice" class="hidden mb-2 text-xs text-purple-600 font-medium px-2 py-1 bg-purple-50 rounded inline-block">这是您之前暂时跳过的题目</div>
+          <h3 class="text-lg font-medium text-gray-800 leading-relaxed" id="practice-question">题干内容</h3>
+        </div>
+        <div class="card p-6 mb-4 lg:mb-6">
+          <label class="text-sm font-medium text-gray-700 mb-2 block">请输入答案</label>
+          <input type="text" id="practice-input" class="input" placeholder="在此输入你的答案..." onkeydown="if(event.key==='Enter')APP.submitPractice()">
+        </div>
+        <div id="practice-feedback" class="hidden mb-4 lg:mb-6">
+          <div class="card p-6 border-l-4 border-teal-500">
+            <div class="flex justify-between items-start mb-3">
+              <span class="font-bold text-lg" id="feedback-score">1.0分</span>
+              <span class="tag" id="feedback-tag">精确</span>
+            </div>
+            <p class="text-sm text-gray-600 mb-3" id="feedback-text">反馈内容</p>
+            <div class="bg-gray-50 rounded-lg p-4 text-sm space-y-2">
+              <div><p class="text-gray-500 text-xs mb-1">正确答案</p><p class="text-gray-800 font-medium" id="feedback-answer">答案</p></div>
+              <div><p class="text-gray-500 text-xs mb-1">完整参考答案解析</p><p class="text-gray-700 leading-relaxed" id="feedback-analysis">解析内容</p></div>
+            </div>
+          </div>
+        </div>
+        <div class="bottom-btn">
+          <div class="flex gap-2 mb-1">
+            <button type="button" onclick="APP.showHint(1)" id="hint-btn-1" class="hint-btn">主题提示 (-0.2)</button>
+            <button type="button" onclick="APP.showHint(2)" id="hint-btn-2" class="hint-btn">首字提示 (-0.2)</button>
+            <button type="button" onclick="APP.showHint(3)" id="hint-btn-3" class="hint-btn">关键词提示 (-0.2)</button>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" onclick="APP.skipPractice()" class="flex-1 py-2.5 rounded-xl border border-gray-200 text-gray-600 text-sm font-medium bg-white hover:bg-gray-50">跳过（看答案）</button>
+            <button type="button" onclick="APP.markSkip()" class="flex-1 py-2.5 rounded-xl border border-gray-200 text-gray-600 text-sm font-medium bg-white hover:bg-gray-50">暂时跳过</button>
+          </div>
+          <button type="button" onclick="APP.submitPractice()" id="btn-submit-practice" class="btn-primary w-full py-3 rounded-xl font-medium">提交答案</button>
+          <button type="button" onclick="APP.nextPractice()" id="btn-next-practice" class="hidden btn-primary w-full py-3 rounded-xl font-medium">进入下一题</button>
+          <button type="button" onclick="APP.confirmFinishPractice()" id="btn-finish-practice" class="hidden btn-primary w-full py-3 rounded-xl font-medium bg-blue-600">交卷</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 练习结果 -->
+    <div id="page-practice-result" class="page min-h-screen">
+      <div class="lg:hidden secondary-header">
+        <button onclick="APP.navigate('student-home')" class="back-btn"><i class="fa-solid fa-arrow-left"></i></button>
+        <h2>练习结果</h2>
+      </div>
+      <div class="p-4 lg:p-8 max-w-4xl mx-auto">
+        <div class="hidden lg:block mb-6"><h2 class="text-2xl font-bold text-gray-800">练习结果</h2></div>
+        <div class="bg-gradient-to-br from-teal-600 to-emerald-600 text-white p-6 lg:p-8 rounded-2xl text-center mb-6">
+          <h3 class="text-lg font-bold mb-1">练习完成</h3>
+          <p class="text-teal-100 text-sm mb-4" id="result-datetime">2024-01-01 12:00</p>
+          <div class="text-5xl font-bold mb-2" id="result-total-score">4.5</div>
+          <div class="text-teal-100 text-sm">总分</div>
+        </div>
+        <div class="card p-4 flex justify-around mb-6">
+          <div class="text-center"><p class="text-xl font-bold text-gray-800" id="result-total">10</p><p class="text-xs text-gray-500">总题数</p></div>
+          <div class="text-center"><p class="text-xl font-bold text-teal-600" id="result-pass">4</p><p class="text-xs text-gray-500">通过数</p></div>
+          <div class="text-center"><p class="text-xl font-bold text-orange-500" id="result-fail">1</p><p class="text-xs text-gray-500">未通过</p></div>
+        </div>
+        <h3 class="font-bold text-gray-800 mb-4">答题解析</h3>
+        <div id="result-list" class="space-y-3 safe-area pb-20 lg:pb-0"></div>
+        <div class="bottom-btn flex-row">
+          <button type="button" onclick="APP.navigate('practice-select')" class="py-3 px-6 rounded-xl border border-gray-200 text-gray-700 font-medium bg-white hover:bg-gray-50">继续练习</button>
+          <button type="button" onclick="APP.navigate('student-home')" class="btn-primary py-3 px-6 rounded-xl font-medium">返回首页</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PK大厅 -->
+    <div id="page-pk-lobby" class="page min-h-screen">
+      <div class="lg:hidden secondary-header">
+        <button onclick="APP.navigate('student-home')" class="back-btn"><i class="fa-solid fa-arrow-left"></i></button>
+        <h2>PK大厅</h2>
+      </div>
+      <div class="p-4 lg:p-8 max-w-3xl mx-auto">
+        <div class="hidden lg:block mb-6">
+          <h2 class="text-2xl font-bold text-gray-800">PK大厅</h2>
+          <p class="text-sm text-gray-500 mt-1">实时在线概念对战</p>
+        </div>
+        <div class="card p-8 text-center mb-6">
+          <div class="w-20 h-20 bg-orange-50 rounded-full flex items-center justify-center mx-auto mb-4 text-orange-500"><i class="fa-solid fa-users text-3xl"></i></div>
+          <h3 class="font-bold text-gray-800 mb-2">实时在线PK</h3>
+          <p class="text-sm text-gray-500 mb-6">匹配其他学生进行实时概念识别对战</p>
+          <button type="button" onclick="APP.startPK()" class="btn-primary py-3 px-8 rounded-xl font-medium shadow-lg shadow-orange-200">快速匹配</button>
+        </div>
+        <div class="card p-5">
+          <h4 class="font-bold text-sm text-gray-700 mb-3">在线学生</h4>
+          <div class="space-y-3">
+            <div class="flex items-center gap-3"><div class="w-8 h-8 bg-teal-100 rounded-full flex items-center justify-center text-teal-700 text-xs">李</div><div class="flex-1"><p class="text-sm font-medium">李同学</p><p class="text-xs text-gray-400">等待中...</p></div><span class="tag tag-green">在线</span></div>
+            <div class="flex items-center gap-3"><div class="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center text-blue-700 text-xs">王</div><div class="flex-1"><p class="text-sm font-medium">王同学</p><p class="text-xs text-gray-400">练习中</p></div><span class="tag tag-gray">忙碌</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PK答题 -->
+    <div id="page-pk-answer" class="page min-h-screen bg-gray-100">
+      <div class="bg-white p-4 shadow-sm lg:shadow lg:rounded-xl flex items-center justify-between mb-4 lg:mb-6 lg:mx-8 lg:mt-8 lg:max-w-4xl lg:mx-auto">
+        <span class="text-sm font-bold text-orange-600">PK对战</span>
+        <span class="text-xs font-mono text-orange-600" id="pk-timer">03:00</span>
+      </div>
+      <div class="px-4 lg:px-8 pb-4 lg:pb-8 max-w-4xl mx-auto">
+        <div class="progress-bar mb-4"><div class="progress-fill bg-orange-500" id="pk-progress" style="width:10%"></div></div>
+        <div class="flex justify-between text-xs text-gray-500 mb-4">
+          <span>你: <span id="pk-my-score">0</span>分</span>
+          <span>对手: <span id="pk-opp-score">0</span>分</span>
+        </div>
+        <div class="card p-6 mb-4">
+          <div class="text-xs text-orange-600 font-medium mb-2">第<span id="pk-current">1</span>/<span id="pk-total">5</span>题</div>
+          <h3 class="text-lg font-medium text-gray-800" id="pk-question">题干</h3>
+        </div>
+        <input type="text" id="pk-input" class="input mb-4" placeholder="输入答案..." onkeydown="if(event.key==='Enter')APP.submitPK()">
+        <div id="pk-feedback" class="hidden mb-4 card p-4 border-l-4 border-orange-500">
+          <p class="text-xs text-gray-500 mb-1">正确答案</p>
+          <p class="text-gray-800 font-medium mb-2" id="pk-feedback-answer">答案</p>
+          <p class="text-xs text-gray-500">解析</p>
+          <p class="text-gray-700 text-sm" id="pk-feedback-analysis">解析内容</p>
+        </div>
+        <div class="bottom-btn">
+          <div class="flex gap-2">
+            <button type="button" onclick="APP.skipPK()" class="flex-1 py-2.5 rounded-xl border border-gray-200 text-gray-600 text-sm font-medium bg-white hover:bg-gray-50">跳过（看答案）</button>
+            <button type="button" onclick="APP.markSkipPK()" class="flex-1 py-2.5 rounded-xl border border-gray-200 text-gray-600 text-sm font-medium bg-white hover:bg-gray-50">暂时跳过</button>
+          </div>
+          <button type="button" onclick="APP.submitPK()" id="btn-submit-pk" class="btn-primary w-full py-3 rounded-xl font-medium bg-gradient-to-r from-orange-500 to-red-500">提交</button>
+          <button type="button" onclick="APP.confirmFinishPK()" id="btn-finish-pk" class="hidden btn-primary w-full py-3 rounded-xl font-medium bg-gradient-to-r from-orange-500 to-red-500">交卷</button>
+          <button type="button" onclick="APP.nextPK()" id="btn-next-pk" class="hidden btn-primary w-full py-3 rounded-xl font-medium bg-gradient-to-r from-orange-500 to-red-500">进入下一题</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PK结果 -->
+    <div id="page-pk-result" class="page min-h-screen">
+      <div class="lg:hidden secondary-header">
+        <button onclick="APP.navigate('student-home')" class="back-btn"><i class="fa-solid fa-arrow-left"></i></button>
+        <h2>PK结果</h2>
+      </div>
+      <div class="p-4 lg:p-8 max-w-3xl mx-auto text-center">
+        <div class="text-6xl mb-4" id="pk-emoji">🏆</div>
+        <h2 class="text-2xl font-bold text-gray-800 mb-2" id="pk-result-title">胜利</h2>
+        <p class="text-gray-500 mb-6" id="pk-result-desc">你以 5:3 战胜对手</p>
+        <div class="card p-5 mb-6 text-left">
+          <div class="flex justify-between items-center mb-4 pb-4 border-b"><span class="font-medium">排名</span><span class="font-bold text-orange-600">第1名</span></div>
+          <div class="space-y-3">
+            <div class="flex justify-between items-center"><span class="text-sm">你的得分</span><span class="font-bold" id="pk-final-my">5</span></div>
+            <div class="flex justify-between items-center text-gray-500"><span class="text-sm">对手得分</span><span class="font-medium" id="pk-final-opp">3</span></div>
+          </div>
+        </div>
+        <div class="flex gap-3 justify-center">
+          <button type="button" onclick="APP.navigate('pk-lobby')" class="py-3 px-6 rounded-xl border border-gray-200 text-gray-700 font-medium bg-white hover:bg-gray-50">再来一局</button>
+          <button type="button" onclick="APP.navigate('student-home')" class="btn-primary py-3 px-6 rounded-xl font-medium">返回首页</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 考试列表 -->
+    <div id="page-exam-list" class="page min-h-screen">
+      <div class="lg:hidden secondary-header">
+        <button onclick="APP.navigate('student-home')" class="back-btn"><i class="fa-solid fa-arrow-left"></i></button>
+        <h2>考试列表</h2>
+      </div>
+      <div class="p-4 lg:p-8 max-w-4xl mx-auto">
+        <div class="hidden lg:block mb-6">
+          <h2 class="text-2xl font-bold text-gray-800">考试列表</h2>
+          <p class="text-sm text-gray-500 mt-1">选择进行中的考试参加</p>
+        </div>
+        <div id="exam-list-container" class="space-y-3"></div>
+      </div>
+    </div>
+
+    <!-- 考试答题 -->
+    <div id="page-exam-answer" class="page min-h-screen bg-gray-100">
+      <div class="bg-white p-4 shadow-sm lg:shadow lg:rounded-xl flex items-center justify-between mb-4 lg:mb-6 lg:mx-8 lg:mt-8 lg:max-w-4xl lg:mx-auto">
+        <button onclick="APP.quitExam()" class="text-gray-500"><i class="fa-solid fa-arrow-left"></i></button>
+        <span class="text-sm font-medium text-gray-600 lg:text-base lg:font-bold" id="exam-title">考试名称</span>
+        <button onclick="APP.toggleFavorite()" class="text-gray-400 hover:text-pink-500 transition" id="btn-fav-exam"><i class="fa-regular fa-heart"></i></button>
+      </div>
+      <div class="px-4 lg:px-8 pb-4 lg:pb-8 max-w-4xl mx-auto">
+        <div class="hidden lg:flex items-center justify-between mb-2">
+          <span class="text-xs text-gray-500">第 <span id="exam-current">1</span>/<span id="exam-total">10</span> 题</span>
+          <span class="text-sm font-mono text-red-600 font-bold" id="exam-timer-lg">10:00</span>
+        </div>
+        <div class="progress-bar mb-4 lg:mb-6"><div class="progress-fill bg-blue-600" id="exam-progress" style="width:10%"></div></div>
+        <div class="card p-6 mb-4 lg:mb-6">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs text-blue-600 font-medium px-2 py-1 bg-blue-50 rounded" id="exam-type-tag">识别题</span>
+            <span class="lg:hidden text-xs text-gray-500">第 <span id="exam-current-mobile">1</span>/<span id="exam-total-mobile">10</span></span>
+          </div>
+          <h3 class="text-lg font-medium text-gray-800 leading-relaxed" id="exam-question">题干</h3>
+        </div>
+        <div class="card p-6 mb-4 lg:mb-6">
+          <label class="text-sm font-medium text-gray-700 mb-2 block">请输入答案</label>
+          <input type="text" id="exam-input" class="input" placeholder="在此输入你的答案..." onkeydown="if(event.key==='Enter')APP.submitExam()">
+        </div>
+        <div class="bottom-btn">
+          <div class="flex gap-2">
+            <button type="button" onclick="APP.skipExam()" class="flex-1 py-2.5 rounded-xl border border-gray-200 text-gray-600 text-sm font-medium bg-white hover:bg-gray-50">跳过进入下一题</button>
+            <button type="button" onclick="APP.markExamSkip()" class="flex-1 py-2.5 rounded-xl border border-gray-200 text-gray-600 text-sm font-medium bg-white hover:bg-gray-50">暂时跳过</button>
+          </div>
+          <button type="button" onclick="APP.submitExam()" id="btn-submit-exam" class="btn-primary w-full py-3 rounded-xl font-medium">提交答案</button>
+          <button type="button" onclick="APP.confirmFinishExam()" id="btn-finish-exam" class="hidden btn-primary w-full py-3 rounded-xl font-medium bg-blue-600">交卷</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 考试结果 -->
+    <div id="page-exam-result" class="page min-h-screen">
+      <div class="lg:hidden secondary-header">
+        <button onclick="APP.navigate('exam-list')" class="back-btn"><i class="fa-solid fa-arrow-left"></i></button>
+        <h2>考试结果</h2>
+      </div>
+      <div class="p-4 lg:p-8 max-w-4xl mx-auto">
+        <div class="hidden lg:block mb-6"><h2 class="text-2xl font-bold text-gray-800">考试结果</h2></div>
+        <div class="bg-gradient-to-br from-blue-600 to-indigo-600 text-white p-6 lg:p-8 rounded-2xl text-center mb-6">
+          <h3 class="text-lg font-bold mb-1">考试完成</h3>
+          <p class="text-blue-100 text-sm mb-4" id="exam-result-name">期末考试</p>
+          <div class="text-5xl font-bold mb-2" id="exam-result-score">85</div>
+          <div class="text-blue-100 text-sm">分</div>
+        </div>
+        <div class="card p-5 mb-6">
+          <h3 class="font-bold text-sm text-gray-700 mb-4">答题反馈</h3>
+          <div id="exam-feedback-list" class="space-y-3 max-h-96 overflow-y-auto"></div>
+        </div>
+        <button type="button" onclick="APP.navigate('exam-list')" class="w-full btn-primary py-3 rounded-xl font-medium bg-blue-600">返回考试列表</button>
+      </div>
+    </div>
+
+    <!-- 历史记录 -->
+    <div id="page-history" class="page min-h-screen">
+      <div class="lg:hidden secondary-header">
+        <button onclick="APP.navigate('student-home')" class="back-btn"><i class="fa-solid fa-arrow-left"></i></button>
+        <h2>历史记录</h2>
+      </div>
+      <div class="p-4 lg:p-8 max-w-5xl mx-auto">
+        <div class="hidden lg:block mb-6"><h2 class="text-2xl font-bold text-gray-800">历史记录</h2></div>
+        <div class="flex gap-2 mb-4">
+          <button onclick="APP.switchHistory('practice')" id="tab-his-practice" class="flex-1 lg:flex-none py-2 px-4 rounded-lg bg-teal-600 text-white text-sm font-medium">练习记录</button>
+          <button onclick="APP.switchHistory('exam')" id="tab-his-exam" class="flex-1 lg:flex-none py-2 px-4 rounded-lg bg-white text-gray-600 text-sm font-medium border">考试记录</button>
+          <button onclick="APP.navigate('growth-chart')" class="px-3 py-2 rounded-lg bg-white text-teal-600 text-sm font-medium border"><i class="fa-solid fa-chart-line"></i></button>
+        </div>
+        <div id="history-list" class="space-y-3 safe-area pb-4"></div>
+      </div>
+    </div>
+
+    <!-- 能力成长曲线 -->
+    <div id="page-growth-chart" class="page min-h-screen">
+      <div class="lg:hidden secondary-header">
+        <button onclick="APP.navigate('history')" class="back-btn"><i class="fa-solid fa-arrow-left"></i></button>
+        <h2>能力成长曲线</h2>
+      </div>
+      <div class="p-4 lg:p-8 max-w-4xl mx-auto">
+        <div class="hidden lg:block mb-6"><h2 class="text-2xl font-bold text-gray-800">能力成长曲线</h2></div>
+        <div class="card p-5 mb-6">
+          <h3 class="font-bold text-sm text-gray-700 mb-4">概念掌握度指数（CMI）趋势</h3>
+          <canvas id="growthCanvas" class="chart-container"></canvas>
+          <p class="text-xs text-gray-400 mt-2">CMI = 近期识别均分×40% + 近期转译均分×40% + 主题覆盖加成×20%</p>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="card p-4 text-center"><p class="text-lg font-bold text-teal-600" id="growth-total">0</p><p class="text-xs text-gray-500">总练习数</p></div>
+          <div class="card p-4 text-center"><p class="text-lg font-bold text-blue-600" id="growth-avg">0%</p><p class="text-xs text-gray-500">平均准确率</p></div>
+          <div class="card p-4 text-center"><p class="text-lg font-bold text-orange-500" id="growth-streak">0</p><p class="text-xs text-gray-500">连续通过</p></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 收藏与错题 -->
+    <div id="page-favorites" class="page min-h-screen">
+      <div class="lg:hidden secondary-header">
+        <button onclick="APP.navigate('student-home')" class="back-btn"><i class="fa-solid fa-arrow-left"></i></button>
+        <h2>收藏与错题</h2>
+      </div>
+      <div class="p-4 lg:p-8 max-w-5xl mx-auto">
+        <div class="hidden lg:block mb-6"><h2 class="text-2xl font-bold text-gray-800">收藏与错题</h2></div>
+        <div class="flex gap-2 mb-4">
+          <button onclick="APP.switchFavTab('fav')" id="tab-fav" class="flex-1 lg:flex-none py-2 px-4 rounded-lg bg-pink-500 text-white text-sm font-medium">收藏题目</button>
+          <button onclick="APP.switchFavTab('wrong')" id="tab-wrong" class="flex-1 lg:flex-none py-2 px-4 rounded-lg bg-white text-gray-600 text-sm font-medium border">错题本</button>
+        </div>
+        <div id="fav-list" class="space-y-3 safe-area pb-4"></div>
+      </div>
+    </div>
+
+    <!-- 排行榜 -->
+    <div id="page-ranking" class="page min-h-screen">
+      <div class="lg:hidden secondary-header">
+        <button onclick="APP.navigate('student-home')" class="back-btn"><i class="fa-solid fa-arrow-left"></i></button>
+        <h2>排行榜</h2>
+      </div>
+      <div class="p-4 lg:p-8 max-w-3xl mx-auto">
+        <div class="hidden lg:block mb-6"><h2 class="text-2xl font-bold text-gray-800">排行榜</h2></div>
+        <div class="flex gap-2 mb-4">
+          <button onclick="APP.switchRank('count')" id="tab-rank-count" class="flex-1 lg:flex-none py-2 px-4 rounded-lg bg-yellow-500 text-white text-sm font-medium">练习次数榜</button>
+          <button onclick="APP.switchRank('accuracy')" id="tab-rank-accuracy" class="flex-1 lg:flex-none py-2 px-4 rounded-lg bg-white text-gray-600 text-sm font-medium border">准确率榜</button>
+        </div>
+        <div id="rank-list" class="space-y-3"></div>
+      </div>
+    </div>
+
+    <!-- 个人信息 -->
+    <div id="page-profile" class="page min-h-screen">
+      <div class="lg:hidden secondary-header">
+        <button onclick="APP.navigate('student-home')" class="back-btn"><i class="fa-solid fa-arrow-left"></i></button>
+        <h2>个人信息</h2>
+      </div>
+      <div class="p-4 lg:p-8 max-w-2xl mx-auto">
+        <div class="hidden lg:block mb-6"><h2 class="text-2xl font-bold text-gray-800">个人信息</h2></div>
+        <div class="card p-6 flex items-center gap-4 mb-6">
+          <div class="w-16 h-16 bg-teal-100 rounded-full flex items-center justify-center text-teal-700 text-xl font-bold" id="profile-avatar">学</div>
+          <div>
+            <p class="font-bold text-gray-800" id="profile-account">student1</p>
+            <p class="text-sm text-gray-500">学生</p>
+          </div>
+        </div>
+        <div class="card p-6 space-y-5">
+          <div><label class="text-sm font-medium text-gray-700 mb-1.5 block">姓名</label><input type="text" id="profile-name" class="input" placeholder="请输入姓名"></div>
+          <div><label class="text-sm font-medium text-gray-700 mb-1.5 block">班级</label><input type="text" id="profile-class" class="input" placeholder="请输入班级"></div>
+          <button type="button" onclick="APP.saveProfile()" class="btn-primary w-full py-3 rounded-xl font-medium">保存信息</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 教师首页 -->
+    <div id="page-teacher-home" class="page min-h-screen">
+      <div class="lg:hidden bg-white p-4 shadow-sm flex items-center justify-between sticky top-0 z-10">
+        <h2 class="text-lg font-bold">教师工作台</h2>
+        <div class="w-8 h-8 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-700"><i class="fa-solid fa-chalkboard-user text-sm"></i></div>
+      </div>
+      <div class="p-4 lg:p-8 max-w-6xl mx-auto">
+        <div class="hidden lg:flex items-center justify-between mb-6">
+          <h2 class="text-2xl font-bold text-gray-800">教师工作台</h2>
+          <div class="text-sm text-gray-500">概念生成训练系统</div>
+        </div>
+        <div class="bg-gradient-to-br from-indigo-600 to-blue-600 text-white p-6 lg:p-8 rounded-2xl mb-6 shadow-lg">
+          <div class="flex justify-between items-start mb-2">
+            <div>
+              <p class="text-blue-100 text-sm mb-1">教师工作台</p>
+              <h2 class="text-2xl lg:text-3xl font-bold" id="teacher-name">老师</h2>
+            </div>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="card p-6 flex items-center gap-4 cursor-pointer hover:border-teal-200" onclick="APP.navigate('entry-list')">
+            <div class="w-12 h-12 bg-teal-50 rounded-xl flex items-center justify-center text-teal-600"><i class="fa-solid fa-database text-xl"></i></div>
+            <div class="flex-1"><h3 class="font-bold text-gray-800">词条库管理</h3><p class="text-xs text-gray-500 mt-1">导入、编辑、维护概念词条</p></div>
+            <i class="fa-solid fa-chevron-right text-gray-300"></i>
+          </div>
+          <div class="card p-6 flex items-center gap-4 cursor-pointer hover:border-blue-200" onclick="APP.navigate('exam-manage')">
+            <div class="w-12 h-12 bg-blue-50 rounded-xl flex items-center justify-center text-blue-600"><i class="fa-solid fa-file-pen text-xl"></i></div>
+            <div class="flex-1"><h3 class="font-bold text-gray-800">考试管理</h3><p class="text-xs text-gray-500 mt-1">创建、发布、监控考试</p></div>
+            <i class="fa-solid fa-chevron-right text-gray-300"></i>
+          </div>
+          <div class="card p-6 flex items-center gap-4 cursor-pointer hover:border-purple-200" onclick="APP.navigate('student-list')">
+            <div class="w-12 h-12 bg-purple-50 rounded-xl flex items-center justify-center text-purple-600"><i class="fa-solid fa-chart-pie text-xl"></i></div>
+            <div class="flex-1"><h3 class="font-bold text-gray-800">学生数据</h3><p class="text-xs text-gray-500 mt-1">查看记录、思维演变、导出成绩</p></div>
+            <i class="fa-solid fa-chevron-right text-gray-300"></i>
+          </div>
+          <div class="card p-6 flex items-center gap-4 cursor-pointer hover:border-orange-200" onclick="APP.navigate('auth-code')">
+            <div class="w-12 h-12 bg-orange-50 rounded-xl flex items-center justify-center text-orange-600"><i class="fa-solid fa-key text-xl"></i></div>
+            <div class="flex-1"><h3 class="font-bold text-gray-800">授权码管理</h3><p class="text-xs text-gray-500 mt-1">生成和管理教师授权码</p></div>
+            <i class="fa-solid fa-chevron-right text-gray-300"></i>
+          </div>
+        </div>
+        <div class="mt-8 text-center">
+          <p class="text-xs text-gray-400">© 滇池学院 巫新洁老师及其团队</p>
+          <p class="text-xs text-gray-400 mt-1">联系邮箱：<a href="mailto:621728140@qq.com" class="text-teal-600 hover:underline">621728140@qq.com</a></p>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- 授权码管理 -->
+    <div id="page-auth-code" class="page min-h-screen">
+      <div class="lg:hidden secondary-header">
+        <button onclick="APP.navigate('teacher-home')" class="back-btn"><i class="fa-solid fa-arrow-left"></i></button>
+        <h2>授权码管理</h2>
+      </div>
+      <div class="p-4 lg:p-8 max-w-4xl mx-auto">
+        <div class="hidden lg:flex items-center justify-between mb-6">
+          <h2 class="text-2xl font-bold text-gray-800">授权码管理</h2>
+          <button type="button" onclick="APP.generateAuthCode()" class="px-4 py-2 bg-orange-600 text-white rounded-lg text-sm hover:bg-orange-700"><i class="fa-solid fa-plus mr-1"></i> 生成授权码</button>
+        </div>
+        <div class="card p-5 mb-6">
+          <h3 class="font-bold text-sm text-gray-700 mb-3">授权码说明</h3>
+          <p class="text-xs text-gray-500 leading-relaxed">授权码用于教师注册和登录验证。新生成的授权码可被使用一次，使用后自动标记为已使用。系统默认授权码（621728140）可无限次使用。</p>
+        </div>
+        <div class="card p-5 mb-6">
+          <div class="flex justify-between items-center mb-4">
+            <h3 class="font-bold text-sm text-gray-700">授权码列表</h3>
+            <span class="text-xs text-gray-400" id="auth-code-count">共 0 个</span>
+          </div>
+          <div id="auth-code-list" class="space-y-2"></div>
+        </div>
+        <div class="bottom-btn lg:hidden">
+          <button type="button" onclick="APP.generateAuthCode()" class="btn-primary w-full py-3 rounded-xl font-medium bg-orange-600">生成授权码</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 词条列表 -->
+    <div id="page-entry-list" class="page min-h-screen">
+      <div class="lg:hidden secondary-header">
+        <button onclick="APP.navigate('teacher-home')" class="back-btn"><i class="fa-solid fa-arrow-left"></i></button>
+        <h2>词条库管理</h2>
+      </div>
+      <div class="p-4 lg:p-8 max-w-6xl mx-auto">
+        <div class="hidden lg:flex items-center justify-between mb-6">
+          <h2 class="text-2xl font-bold text-gray-800">词条库管理</h2>
+          <div class="flex gap-2">
+            <button type="button" onclick="APP.navigate('entry-import')" class="px-4 py-2 bg-white border rounded-lg text-gray-600 text-sm hover:bg-gray-50"><i class="fa-solid fa-upload mr-1"></i> 批量导入</button>
+            <button type="button" onclick="APP.navigate('entry-edit')" class="px-4 py-2 bg-teal-600 text-white rounded-lg text-sm hover:bg-teal-700"><i class="fa-solid fa-plus mr-1"></i> 新增词条</button>
+          </div>
+        </div>
+        <div class="flex gap-2 mb-4 lg:hidden">
+          <div class="card px-3 py-2 flex-1 text-center"><p class="text-lg font-bold text-gray-800" id="entry-count">0</p><p class="text-xs text-gray-500">总词条</p></div>
+          <div class="card px-3 py-2 flex-1 text-center"><p class="text-lg font-bold text-teal-600" id="entry-system">0</p><p class="text-xs text-gray-500">系统默认</p></div>
+          <div class="card px-3 py-2 flex-1 text-center"><p class="text-lg font-bold text-blue-600" id="entry-extended">0</p><p class="text-xs text-gray-500">课堂扩展</p></div>
+        </div>
+        <div class="hidden lg:grid grid-cols-3 gap-4 mb-6">
+          <div class="card p-4 text-center"><p class="text-2xl font-bold text-gray-800" id="entry-count-lg">0</p><p class="text-sm text-gray-500">总词条</p></div>
+          <div class="card p-4 text-center"><p class="text-2xl font-bold text-teal-600" id="entry-system-lg">0</p><p class="text-sm text-gray-500">系统默认</p></div>
+          <div class="card p-4 text-center"><p class="text-2xl font-bold text-blue-600" id="entry-extended-lg">0</p><p class="text-sm text-gray-500">课堂扩展</p></div>
+        </div>
+        <div class="flex gap-2 mb-4">
+          <input type="text" id="entry-search" class="input flex-1" placeholder="搜索策略名称..." oninput="APP.renderEntryList()">
+          <button type="button" onclick="APP.navigate('entry-import')" class="lg:hidden px-3 py-2 bg-white border rounded-lg text-gray-600 text-sm"><i class="fa-solid fa-upload"></i></button>
+          <button type="button" onclick="APP.downloadTemplate()" class="px-3 py-2 bg-white border rounded-lg text-gray-600 text-sm hover:bg-gray-50"><i class="fa-solid fa-download"></i></button>
+        </div>
+        <div id="entry-list" class="space-y-2 lg:space-y-0 lg:bg-white lg:rounded-xl lg:shadow-sm lg:border lg:border-gray-100"></div>
+      </div>
+    </div>
+
+    <!-- 词条编辑 -->
+    <div id="page-entry-edit" class="page min-h-screen">
+      <div class="lg:hidden secondary-header">
+        <button onclick="APP.navigate('entry-list')" class="back-btn"><i class="fa-solid fa-arrow-left"></i></button>
+        <h2 id="entry-edit-title">新增词条</h2>
+      </div>
+      <div class="p-4 lg:p-8 max-w-4xl mx-auto">
+        <div class="hidden lg:block mb-6"><h2 class="text-2xl font-bold text-gray-800" id="entry-edit-title-lg">新增词条</h2></div>
+        <div class="card p-5 space-y-4 mb-4">
+          <h3 class="font-bold text-sm text-gray-700">基础信息</h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div><label class="text-xs text-gray-500 mb-1 block">词条编码</label><input type="text" id="e-id" class="input" placeholder="如 E001"></div>
+            <div><label class="text-xs text-gray-500 mb-1 block">所属主题</label><select id="e-theme" class="input bg-white"><option>生态廊道</option><option>海绵街区</option><option>生物多样性</option><option>绿色基础设施</option><option>韧性岸线</option><option>再自然化修复</option><option>微气候调节</option><option>智慧创新策略</option><option>文化基因转译</option></select></div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div><label class="text-xs text-gray-500 mb-1 block">策略名称</label><input type="text" id="e-strategy" class="input" placeholder="策略名称"></div>
+            <div>
+              <label class="text-xs text-gray-500 mb-1 block">词条来源</label>
+              <select id="e-source" class="input bg-white">
+                <option value="extended">课堂扩展（教师自行添加）</option>
+              </select>
+              <p class="text-xs text-gray-400 mt-1">仅支持添加课堂扩展词条，系统默认词条不可修改</p>
+            </div>
+          </div>
+        </div>
+        <div class="card p-5 space-y-4 mb-4">
+          <h3 class="font-bold text-sm text-teal-700">识别练习字段</h3>
+          <div><label class="text-xs text-gray-500 mb-1 block">识别_题干（形态描述）</label><textarea id="e-r-q" class="textarea" placeholder="形态描述文字..."></textarea></div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div><label class="text-xs text-gray-500 mb-1 block">识别_答案</label><input type="text" id="e-r-a" class="input" placeholder="标准答案"></div>
+            <div><label class="text-xs text-gray-500 mb-1 block">识别_同义词（逗号分隔）</label><input type="text" id="e-r-syn" class="input" placeholder="同义词1,同义词2"></div>
+          </div>
+          <div><label class="text-xs text-gray-500 mb-1 block">识别_上位词（逗号分隔）</label><input type="text" id="e-r-hyp" class="input" placeholder="上位词1,上位词2"></div>
+        </div>
+        <div class="card p-5 space-y-4 mb-4">
+          <h3 class="font-bold text-sm text-blue-700">转译练习字段</h3>
+          <div><label class="text-xs text-gray-500 mb-1 block">转译_题干（策略名称）</label><input type="text" id="e-t-q" class="input" placeholder="策略名称"></div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div><label class="text-xs text-gray-500 mb-1 block">转译_核心词（逗号分隔）</label><input type="text" id="e-t-core" class="input" placeholder="核心词1,核心词2"></div>
+            <div><label class="text-xs text-gray-500 mb-1 block">转译_同义词（逗号分隔）</label><input type="text" id="e-t-syn" class="input" placeholder="同义词1,同义词2"></div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div><label class="text-xs text-gray-500 mb-1 block">转译_上位词（逗号分隔）</label><input type="text" id="e-t-hyp" class="input" placeholder="上位词1,上位词2"></div>
+            <div><label class="text-xs text-gray-500 mb-1 block">转译_相关词（逗号分隔）</label><input type="text" id="e-t-rel" class="input" placeholder="相关词1,相关词2"></div>
+          </div>
+        </div>
+        <div class="card p-5 space-y-4 mb-6">
+          <h3 class="font-bold text-sm text-gray-700">其他</h3>
+          <div><label class="text-xs text-gray-500 mb-1 block">案例</label><textarea id="e-case" class="textarea" placeholder="案例描述..."></textarea></div>
+          <div><label class="text-xs text-gray-500 mb-1 block">组合池</label><textarea id="e-pool" class="textarea" placeholder="组合池内容..."></textarea></div>
+        </div>
+        <div class="bottom-btn">
+          <button type="button" onclick="APP.saveEntry()" class="btn-primary w-full py-3 rounded-xl font-medium">保存词条</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 词条导入 -->
+    <div id="page-entry-import" class="page min-h-screen">
+      <div class="lg:hidden secondary-header">
+        <button onclick="APP.navigate('entry-list')" class="back-btn"><i class="fa-solid fa-arrow-left"></i></button>
+        <h2>批量导入</h2>
+      </div>
+      <div class="p-4 lg:p-8 max-w-3xl mx-auto">
+        <div class="hidden lg:block mb-6"><h2 class="text-2xl font-bold text-gray-800">批量导入词条</h2></div>
+        <div class="card p-5 mb-4">
+          <h3 class="font-bold text-sm text-gray-700 mb-2">CSV格式说明</h3>
+          <p class="text-xs text-gray-500 leading-relaxed">文件需包含以下列：词条编码,所属主题,策略名称,识别_题干,识别_答案,识别_同义词,识别_上位词,转译_题干,转译_核心词,转译_同义词,转译_上位词,转译_相关词,案例,组合池,词条来源</p>
+          <p class="text-xs text-teal-600 mt-2">
+            <button onclick="APP.downloadTemplate()" class="underline font-medium">下载标准CSV模板 <i class="fa-solid fa-download"></i></button>
+          </p>
+        </div>
+        <div class="card p-8 text-center border-2 border-dashed border-gray-200">
+          <i class="fa-solid fa-cloud-arrow-up text-3xl text-gray-300 mb-3"></i>
+          <p class="text-sm text-gray-500 mb-4">点击选择CSV文件或拖拽到此处</p>
+          <input type="file" id="csv-file" accept=".csv" class="hidden" onchange="APP.handleCSV(this)">
+          <button type="button" onclick="document.getElementById('csv-file').click()" class="px-4 py-2 bg-gray-100 rounded-lg text-sm text-gray-700 font-medium hover:bg-gray-200 transition">选择文件</button>
+        </div>
+        <div id="csv-preview-area" class="hidden mt-4">
+          <div class="card p-4">
+            <h4 class="font-bold text-sm text-gray-700 mb-2">导入预览</h4>
+            <p class="text-xs text-gray-500 mb-2" id="csv-preview-count">共解析 0 条</p>
+            <div id="csv-preview-list" class="max-h-48 overflow-y-auto space-y-2 text-xs text-gray-600"></div>
+            <div class="flex gap-2 mt-3">
+              <button onclick="APP.confirmImport()" class="flex-1 py-2 bg-teal-600 text-white rounded-lg text-sm font-medium">确认导入</button>
+              <button onclick="APP.cancelImport()" class="flex-1 py-2 bg-white border rounded-lg text-gray-600 text-sm font-medium">取消</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 考试管理 -->
+    <div id="page-exam-manage" class="page min-h-screen">
+      <div class="lg:hidden secondary-header">
+        <button onclick="APP.navigate('teacher-home')" class="back-btn"><i class="fa-solid fa-arrow-left"></i></button>
+        <h2>考试管理</h2>
+      </div>
+      <div class="p-4 lg:p-8 max-w-5xl mx-auto">
+        <div class="hidden lg:flex items-center justify-between mb-6">
+          <h2 class="text-2xl font-bold text-gray-800">考试管理</h2>
+          <button type="button" onclick="APP.navigate('exam-create')" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700"><i class="fa-solid fa-plus mr-1"></i> 创建考试</button>
+        </div>
+        <div id="exam-manage-list" class="space-y-3"></div>
+        <div class="bottom-btn lg:hidden">
+          <button type="button" onclick="APP.navigate('exam-create')" class="btn-primary w-full py-3 rounded-xl font-medium bg-blue-600">创建考试</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 创建考试 -->
+    <div id="page-exam-create" class="page min-h-screen">
+      <div class="lg:hidden secondary-header">
+        <button onclick="APP.navigate('exam-manage')" class="back-btn"><i class="fa-solid fa-arrow-left"></i></button>
+        <h2>创建考试</h2>
+      </div>
+      <div class="p-4 lg:p-8 max-w-2xl mx-auto">
+        <div class="hidden lg:block mb-6"><h2 class="text-2xl font-bold text-gray-800">创建考试</h2></div>
+        <div class="card p-6 space-y-5 mb-6">
+          <div><label class="text-sm font-medium text-gray-700 mb-1.5 block">考试名称</label><input type="text" id="exam-name" class="input" placeholder="如：期中测试"></div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div><label class="text-sm font-medium text-gray-700 mb-1.5 block">题目数量</label><input type="number" id="exam-count" class="input" placeholder="10" value="10"></div>
+            <div><label class="text-sm font-medium text-gray-700 mb-1.5 block">考试时间（分钟）</label><input type="number" id="exam-time" class="input" placeholder="10" value="10"></div>
+          </div>
+          <div class="bg-blue-50 p-4 rounded-lg">
+            <p class="text-sm text-blue-800 font-medium mb-1"><i class="fa-solid fa-circle-info mr-1"></i>自动抽题说明</p>
+            <p class="text-xs text-blue-600 leading-relaxed">系统将自动从词条库中随机抽取指定数量的题目，包含识别和转译类型，无需手动勾选。当前题库共 <span id="exam-entry-count">0</span> 道题。同一主题单元题目占比不超过20%。</p>
+          </div>
+        </div>
+        <div class="bottom-btn">
+          <button type="button" onclick="APP.createExam()" class="btn-primary w-full py-3 rounded-xl font-medium bg-blue-600">创建考试</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 学生列表 -->
+    <div id="page-student-list" class="page min-h-screen">
+      <div class="lg:hidden secondary-header">
+        <button onclick="APP.navigate('teacher-home')" class="back-btn"><i class="fa-solid fa-arrow-left"></i></button>
+        <h2>学生数据</h2>
+      </div>
+      <div class="p-4 lg:p-8 max-w-6xl mx-auto">
+        <div class="hidden lg:block mb-6"><h2 class="text-2xl font-bold text-gray-800">学生数据</h2></div>
+        <div class="card p-5 mb-4">
+          <div class="flex gap-2 mb-4">
+            <input type="text" id="student-search" class="input flex-1" placeholder="搜索学生姓名..." oninput="APP.renderStudentList()">
+            <button type="button" onclick="APP.exportScores()" class="px-4 py-2 bg-white border rounded-lg text-gray-600 text-sm hover:bg-gray-50"><i class="fa-solid fa-download mr-1"></i> 导出成绩</button>
+          </div>
+          <div id="student-list" class="space-y-3"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 学生数据可视化详情 -->
+    <div id="page-student-detail" class="page min-h-screen">
+      <div class="lg:hidden secondary-header">
+        <button onclick="APP.navigate('student-list')" class="back-btn"><i class="fa-solid fa-arrow-left"></i></button>
+        <h2 id="student-detail-name">学生详情</h2>
+      </div>
+      <div class="p-4 lg:p-8 max-w-6xl mx-auto">
+        <div class="hidden lg:block mb-6"><h2 class="text-2xl font-bold text-gray-800" id="student-detail-name-lg">学生详情</h2></div>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+          <div class="card p-4 text-center"><p class="text-2xl font-bold text-teal-600" id="detail-total">0</p><p class="text-sm text-gray-500">总练习次数</p></div>
+          <div class="card p-4 text-center"><p class="text-2xl font-bold text-blue-600" id="detail-avg">0%</p><p class="text-sm text-gray-500">平均准确率</p></div>
+          <div class="card p-4 text-center"><p class="text-2xl font-bold text-orange-500" id="detail-time">0h</p><p class="text-sm text-gray-500">总学习时长</p></div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+          <div class="card p-5">
+            <h3 class="font-bold text-sm text-gray-700 mb-4">能力雷达图</h3>
+            <canvas id="radarCanvas" class="chart-container"></canvas>
+          </div>
+          <div class="card p-5">
+            <h3 class="font-bold text-sm text-gray-700 mb-4">思维演变趋势（CMI）</h3>
+            <canvas id="trendCanvas" class="chart-container"></canvas>
+          </div>
+        </div>
+        <div class="card p-5 mb-6">
+          <h3 class="font-bold text-sm text-gray-700 mb-4">最近练习记录</h3>
+          <div id="detail-records" class="space-y-3 max-h-64 overflow-y-auto"></div>
+        </div>
+        <button type="button" onclick="APP.navigate('student-list')" class="w-full btn-primary py-3 rounded-xl font-medium">返回学生列表</button>
+      </div>
+    </div>
+
+    <!-- 优化建议反馈 -->
+    <div id="page-feedback" class="page min-h-screen">
+      <div class="lg:hidden secondary-header">
+        <button onclick="APP.navigate(APP.currentRole === 'teacher' ? 'teacher-home' : 'student-home')" class="back-btn"><i class="fa-solid fa-arrow-left"></i></button>
+        <h2>优化建议反馈</h2>
+      </div>
+      <div class="p-4 lg:p-8 max-w-2xl mx-auto">
+        <div class="hidden lg:block mb-6">
+          <h2 class="text-2xl font-bold text-gray-800">优化建议反馈</h2>
+          <p class="text-sm text-gray-500 mt-1">您的建议将帮助我们持续改进系统</p>
+        </div>
+        <div class="card p-6 space-y-5 mb-6">
+          <div>
+            <label class="text-sm font-medium text-gray-700 mb-1.5 block">反馈类型</label>
+            <select id="feedback-type" class="input bg-white">
+              <option value="功能建议">功能建议</option>
+              <option value="Bug报告">Bug报告</option>
+              <option value="词条纠错">词条纠错</option>
+              <option value="界面体验">界面体验</option>
+              <option value="其他">其他</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-sm font-medium text-gray-700 mb-1.5 block">反馈内容</label>
+            <textarea id="feedback-content" class="textarea" placeholder="请详细描述您的建议、遇到的问题或纠错信息..."></textarea>
+          </div>
+          <div>
+            <label class="text-sm font-medium text-gray-700 mb-1.5 block">联系邮箱（选填）</label>
+            <input type="email" id="feedback-email" class="input" placeholder="方便我们回复您">
+          </div>
+          <button type="button" onclick="APP.submitFeedback()" class="btn-primary w-full py-3 rounded-xl font-medium">提交反馈</button>
+          <p class="text-xs text-gray-400 text-center">点击提交后将唤起邮件客户端，请发送邮件完成反馈。</p>
+        </div>
+        <div class="text-center">
+          <p class="text-xs text-gray-400">© 滇池学院 巫新洁老师及其团队</p>
+          <p class="text-xs text-gray-400 mt-1">联系邮箱：<a href="mailto:621728140@qq.com" class="text-teal-600 hover:underline">621728140@qq.com</a></p>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    // 系统内置默认词条库（焊死）
+    const DEFAULT_CSV = `词条编码,所属主题,策略名称,识别_题干,识别_答案,识别_同义词,识别_上位词,转译_题干,转译_核心词,转译_同义词,转译_上位词,转译_相关词,案例,组合池
+1-01-001,生态廊道,线性绿带廊道,"宽度变化、断面丰富的线性森林公园；乡土植被层次分明；地表蜿蜒旱溪；空中树冠步道/观鸟廊道；季节性色彩变化（油菜花、向日葵等）；低干预栈道与亭台",线性绿带廊道,线性森林公园|绿带廊道|乡土植被廊道,生态廊道|线性绿带|绿道,线性绿带廊道,线性森林公园|乡土植被|旱溪|树冠步道|观鸟廊道|油菜花|向日葵|低干预栈道|亭台,绿道|林带|花田|步道|栈道,公园|绿地|植被|水系|道路|设施,生态|廊道|景观|自然|游憩,宁波生态走廊,
+1-01-002,生态廊道,河流生态廊道,"取消水泥水渠，恢复自然河道形态；岸边生态湿地；河漫滩恢复；季节性淹没区；生态护岸（石笼、木桩）；亲水栈道；水文化展示设施",河流生态廊道,河道生态廊道|河流绿道|水系廊道,生态廊道|河流廊道|水系廊道,河流生态廊道,自然河道|生态湿地|河漫滩|季节性淹没区|生态护岸|石笼|木桩|亲水栈道|水文化展示,河道|湿地|滩地|护岸|栈道,水体|绿地|护坡|道路|设施,海绵|韧性|防洪|生态|自然,迁安三里河绿道,
+1-01-003,生态廊道,生物多样性廊道,"乡土植被多层次配置（乔木-灌木-草本）；湿地-林地-草地镶嵌斑块；野生动物通道与栖息岛；昆虫旅馆；鸟类观测站；生态缓冲区",生物多样性廊道,生物廊道|生态栖息廊道|乡土植被廊道,生态廊道|生物廊道|绿道,生物多样性廊道,乡土植被|乔木|灌木|草本|湿地|林地|草地|镶嵌斑块|野生动物通道|栖息岛|昆虫旅馆|鸟类观测站|生态缓冲区,植被带|栖息地|生物通道|保育区|观鸟点,绿地|植被|栖息地|设施|保护区,生态|乡土|物种|栖息|保护,浦阳江生态廊道,
+1-01-004,生态廊道,城市绿道网络,"连续慢行系统（步行+骑行）；林荫大道；绿带与社区无缝衔接；多功能活动节点；健身设施与休憩空间；夜景照明系统",城市绿道网络,城市绿道|绿道网络|慢行系统,生态廊道|绿道|慢行系统,城市绿道网络,连续慢行系统|步行|骑行|林荫大道|绿带|社区衔接|多功能活动节点|健身设施|休憩空间|夜景照明,慢行道|自行车道|林荫路|活动场地|健身区|休息区,道路|绿地|设施|空间|照明,慢行|社区|活动|休闲|健身,新加坡公园连道系统,
+1-01-005,生态廊道,通风廊道,"宽阔林荫大道；建筑高度控制形成的低层通风带；绿地与水体串联的冷源通道；风向引导的街道走向；开敞空间节点",通风廊道,风道|通风带|冷源通道|通风带,生态廊道|风廊|通风廊道,通风廊道,宽阔林荫大道|建筑高度控制|低层通风带|绿地|水体|冷源通道|风向引导|街道走向|开敞空间节点,林荫路|风道|冷巷|通风口|风塔,道路|绿地|建筑|水体|空间,通风|气候|降温|风环境|微气候,北京奥林匹克森林公园,
+1-01-006,生态廊道,文化遗产廊道,"历史步道与解说系统；文化标识与景观小品；传统材料铺装；古树名木保护；遗址展示与景观融合",文化遗产廊道,文化廊道|历史廊道|遗产绿道,生态廊道|文化廊道|绿道,文化遗产廊道,历史步道|解说系统|文化标识|景观小品|传统材料铺装|古树名木|遗址展示|景观融合,古道|解说牌|文化符号|历史铺装|名木|遗址公园,道路|文化设施|景观|保护|展示,文化|历史|遗产|景观|保护,德国鲁尔区工业遗产廊道,
+1-01-007,生态廊道,农业景观廊道,"都市农田与作物轮作；季节性景观（油菜花、稻田）；农事体验设施；灌溉水渠景观化；乡村风貌保持",农业景观廊道,农田廊道|农业绿道|田园廊道,生态廊道|农业廊道|绿道,农业景观廊道,都市农田|作物轮作|油菜花|稻田|农事体验|灌溉水渠|景观化|乡村风貌,农田|花田|稻田|农园|水渠|乡村,绿地|农业|水体|设施|景观,农业|田园|乡村|生产|景观,上海松南郊野公园,
+1-01-008,生态廊道,山地森林廊道,"森林步道系统；登山径与观景平台；防火隔离带生态化；水源涵养林；生物多样性监测站；自然教育基地",山地森林廊道,山林廊道|森林绿道|山地生态廊道,生态廊道|森林廊道|绿道,山地森林廊道,森林步道|登山径|观景平台|防火隔离带|水源涵养林|监测站|自然教育基地,徒步道|瞭望台|生态防火带|涵养林|保育站|教育营地,步道|平台|林地|森林|防火带|教育设施,植被|乔木|生态|自然|教育,美国大福克斯绿道,
+1-02-001,海绵街区,雨水花园,"低洼地形+耐水湿植物（鸢尾、芦苇、菖蒲等）；砾石过滤层；溢流设施；景观化雨水收集展示；教育解说牌；季节性水景变化",雨水花园,雨水花坛|生物滞留花坛|雨洪花园,海绵设施|雨洪管理|绿色基础设施,雨水花园,低洼地形|耐水湿植物|鸢尾|芦苇|菖蒲|砾石过滤层|溢流设施|雨水收集|教育解说牌|季节性水景,下凹绿地|生物滞留|雨水设施|湿地花园|过滤层,绿地|设施|植物|水体|铺装,海绵|雨水|净化|滞蓄|景观,天津桥园,
+1-02-002,海绵街区,下沉式绿地,"低于周边地面100-200mm的绿地；雨水口高程控制；耐淹植物配置；与道路/广场的无缝衔接；溢流设施；土壤改良",下沉式绿地,下凹绿地|雨水绿地|低势绿地,海绵设施|雨洪管理|绿地,下沉式绿地,低洼地形|耐淹植物|雨水口|高程控制|道路衔接|广场衔接|溢流设施|土壤改良,低地绿化|雨水绿地|渗水绿地,绿地|植物|道路|广场|设施,海绵|雨水|滞蓄|渗透|绿地,上海世博后滩湿地公园,
+1-02-003,海绵街区,透水铺装,"透水砖/透水混凝土/透水沥青铺装；基层蓄水结构；与周边绿地的衔接；图案化设计；色彩区分功能分区",透水铺装,透水路面|渗水铺装|多孔铺装,海绵设施|铺装|绿色基础设施,透水铺装,透水砖|透水混凝土|透水沥青|基层蓄水|图案化设计|色彩分区|功能分区,渗水砖|透水路面|多孔材料,铺装|道路|广场|材料,海绵|雨水|渗透|铺装|材料,北京中关村生命科学园,
+1-02-004,海绵街区,绿色屋顶,"种植土层（30-1200mm厚度不等）；景天属等耐旱植物；灌溉系统；轻质基质；防水与排水层；可进入式/不可进入式分区",绿色屋顶,种植屋面|屋顶花园|生态屋顶,海绵设施|屋顶绿化|绿色基础设施,绿色屋顶,种植土层|景天属|耐旱植物|灌溉系统|轻质基质|防水层|排水层|可进入式|不可进入式,屋顶绿化|空中花园|植被屋面|种植屋面,屋顶|植物|设施|材料|建筑,海绵|雨水|降温|节能|绿化,秦皇岛汤河公园,
+1-02-005,海绵街区,生物滞留设施,"生态树池/高位花坛；植物层+蓄水层+土壤层+过滤层；溢流管；耐旱耐淹植物组合；与街道家具结合；模块化设计",生物滞留设施,生态树池|高位花坛|雨水花坛,海绵设施|雨洪管理|街道设施,生物滞留设施,生态树池|高位花坛|植物层|蓄水层|土壤层|过滤层|溢流管|耐旱植物|耐淹植物|街道家具|模块化,树池|花坛|雨水设施|生物滞留|过滤设施,街道|绿地|植物|设施|家具,海绵|雨水|净化|滞留|街道,嘉兴长水塘景观生态廊道,
+1-02-006,海绵街区,植草沟,"表面覆盖植被的明渠；转输型/渗透型/湿式植草沟；边坡绿化；与雨水花园衔接；曲线形态；乡土草种配置",植草沟,植被浅沟|草沟|生态沟渠,海绵设施|雨洪管理|沟渠,植草沟,植被明渠|转输型植草沟|渗透型植草沟|湿式植草沟|边坡绿化|雨水花园衔接|曲线形态|乡土草种,草沟|浅沟|排水沟|植被沟,沟渠|绿地|植物|道路|水体,海绵|雨水|转输|渗透|生态,萍乡海绵城市试点,
+1-02-007,海绵街区,雨水湿地/湿塘,"水生植物系统（浮岛、挺水、沉水植物）；水禽栖息地；水质净化展示；季节性水位变化；观鸟设施；教育解说",雨水湿地,雨水湿塘|人工湿地|雨洪湿地,海绵设施|湿地|雨洪管理,雨水湿地/湿塘,水生植物|浮岛|挺水植物|沉水植物|水禽栖息地|水质净化|季节性水位|观鸟设施|教育解说,湿地|水塘|水泡|生态塘|净化池,水体|植物|动物|设施|景观,海绵|雨水|湿地|净化|生态,广州天河智慧城大观湿地,
+1-02-008,海绵街区,渗透塘,"侧壁和池底渗透结构；前置塘沉淀；植被缓冲带；与地下水补给系统连接；旱季景观与雨季功能转换",渗透塘,渗水塘|雨水渗透池|下渗塘,海绵设施|雨洪管理|水体,渗透塘,侧壁渗透|池底渗透|前置塘|沉淀|植被缓冲带|地下水补给|旱季景观|雨季功能,渗水池|下渗塘|沉淀池|渗透设施,水体|绿地|设施|土壤|地下水,海绵|雨水|渗透|补给|地下水,海口美舍河生态廊道,
+1-02-009,海绵街区,调节塘,"前置塘+主塘+出水设施；延时调节结构；与景观水体结合；溢流堰设计；水质净化功能；多功能休闲空间",调节塘,调蓄塘|雨水调节池|延时调节塘,海绵设施|雨洪管理|水体,调节塘,前置塘|主塘|出水设施|延时调节|景观水体|溢流堰|水质净化|多功能休闲,调蓄池|滞留池|景观塘|生态塘,水体|设施|景观|空间|休闲,海绵|雨水|调蓄|滞留|净化,南昌鱼尾洲公园,
+1-02-010,海绵街区,石笼挡墙与旱溪,"石笼网箱挡墙（填充本地石材）；透水结构；乡土植物攀爬覆盖；旱溪形态（砾石河床+耐旱植物）；季节性洪水通道",石笼挡墙与旱溪,石笼墙|生态挡墙|旱溪|干溪,海绵设施|护岸|雨洪管理,石笼挡墙与旱溪,石笼网箱|本地石材|透水结构|乡土植物|攀爬覆盖|旱溪|砾石河床|耐旱植物|季节性洪水通道,石笼|格宾网|干河床|生态护岸|透水墙,挡墙|河道|植物|设施|材料,海绵|雨水|生态|护岸|透水,六盘水明湖湿地公园,
+1-03-001,韧性岸线,阶梯式湿地,"层层跌落的梯田式湿地；不同高程的植被带（水生-湿生-旱生）；水位变化适应性植物；跌水景观；生态护坡",阶梯式湿地,梯田湿地|层级湿地|梯级湿地,韧性岸线|湿地|生态护岸,阶梯式湿地,层层跌落|梯田式湿地|高程植被带|水生植被|湿生植被|旱生植被|水位变化适应|跌水景观|生态护坡,梯级湿地|层级湿地|生态梯田|湿地梯田,湿地|植被|护坡|水体|景观,韧性|岸线|湿地|生态|防洪,武汉青山江滩,
+1-03-002,韧性岸线,抛石护岸与生态驳岸,"抛石/块石自然护岸；木桩/枝桠护岸；生态混凝土砌块；植被覆盖的柔性岸线；水陆交错带；贝类礁体附着基",抛石护岸与生态驳岸,生态驳岸|抛石护岸|柔性岸线|自然护岸,韧性岸线|护岸|生态岸线,抛石护岸与生态驳岸,抛石|块石|自然护岸|木桩|枝桠护岸|生态混凝土砌块|植被覆盖|柔性岸线|水陆交错带|贝类礁体,石笼护岸|生态护坡|自然岸|软质驳岸,护岸|岸线|水体|植被|动物,韧性|岸线|生态|护岸|生物,新加坡加冷河改造,
+1-03-003,韧性岸线,浮动平台与可升降设施,"可随水位升降的浮动平台/栈道；弹性系泊系统；季节性淹没的步行道；高水位时的景观变化；低水位时的滩涂展示",浮动平台与可升降设施,浮动栈道|升降平台|弹性平台|水位适应设施,韧性岸线|亲水设施|适应性设施,浮动平台与可升降设施,浮动平台|浮动栈道|弹性系泊|季节性淹没|步行道|高水位景观|低水位滩涂|滩涂展示,浮动码头|活动平台|弹性栈道|可升降平台,平台|栈道|水体|设施|景观,韧性|岸线|水位|适应|亲水,荷兰鹿特丹水广场,
+1-03-004,韧性岸线,红树林与湿地修复,"红树林种植带（白骨壤、秋茄等）；潮汐creek网络；牡蛎/珊瑚礁恢复；海草床；防波堤生态化；海岸缓冲带",红树林与湿地修复,红树林恢复|海岸湿地修复|潮汐湿地修复,韧性岸线|湿地修复|海岸生态,红树林与湿地修复,红树林|白骨壤|秋茄|潮汐creek|牡蛎礁|珊瑚礁|海草床|防波堤生态化|海岸缓冲带,红树|潮汐水道|贝类礁|海草|生态堤,植被|水体|动物|海岸|设施,韧性|岸线|生态|海岸|修复,三亚红树林公园,
+1-03-005,韧性岸线,潮汐creek与牡蛎礁,"蜿蜒潮汐水道；牡蛎礁作为生物护岸；潮间带湿地恢复；贝类养殖与景观结合；海洋生物栖息地展示",潮汐creek与牡蛎礁,潮汐水道|牡蛎礁护岸|潮间带修复|生物护岸,韧性岸线|湿地|生态护岸,潮汐creek与牡蛎礁,蜿蜒潮汐水道|牡蛎礁|生物护岸|潮间带湿地|贝类养殖|景观结合|海洋生物栖息地,潮汐溪|牡蛎床|贝类礁|潮滩|生态岸线,水体|动物|植被|海岸|设施,韧性|岸线|潮汐|生态|护岸,海口江东滨海公园,
+1-03-006,韧性岸线,多层级防洪堤,"主堤+二级堤+生态缓冲带的多层级系统；不同防洪标准的空间分层；漫滩利用；生态护坡替代硬质堤防",多层级防洪堤,分级防洪堤|生态防洪堤|多级堤防,韧性岸线|防洪堤|生态堤防,多层级防洪堤,主堤|二级堤|生态缓冲带|多层级系统|防洪标准|空间分层|漫滩利用|生态护坡|硬质堤防替代,子堤|分级堤|生态堤|缓冲堤|柔性堤防,堤防|岸线|绿地|水体|设施,韧性|防洪|岸线|生态|分层,郑州黄河滩地公园,
+1-03-007,韧性岸线,漫滩绿道,"河堤之间大面积漫滩绿地；季节性淹没的公园；洪水时的滞洪空间；旱季的社区活动空间；多功能绿道",漫滩绿道,洪泛区绿道|滩地公园|滞洪绿道,韧性岸线|绿道|公园|滞洪空间,漫滩绿道,河堤间漫滩|大面积绿地|季节性淹没|滞洪空间|旱季社区活动|多功能绿道,滩地公园|洪水公园|滞洪湿地|季节性公园,绿地|水体|道路|公园|空间,韧性|防洪|岸线|绿道|社区,美国大福克斯绿道,
+1-03-008,韧性岸线,亲水平台与栈道,"架空栈道系统；观景平台；亲水台阶（不同水位均可使用）；安全护栏与生态展示结合；夜景观赏",亲水平台与栈道,滨水栈道|亲水平台|架空步道|观景平台,韧性岸线|亲水设施|栈道,亲水平台与栈道,架空栈道|观景平台|亲水台阶|安全护栏|生态展示|夜景观赏|不同水位,滨水平台|临水栈道|观景塔|亲水设施,平台|栈道|水体|设施|景观,韧性|岸线|亲水|景观|安全,上海苏州河滨水空间,
+1-04-001,生物多样性,乡土植被群落构建,"乡土树种为骨干的复层林冠；乔灌草复层结构；蜜源植物与食源植物配置；四季花果序列；枯木与落叶层保留",乡土植被群落构建,乡土植被|复层林冠|乔灌草结构|乡土植物群落,生物多样性|植被|生态群落,乡土植被群落构建,乡土树种|复层林冠|乔木|灌木|草本|蜜源植物|食源植物|四季花果|枯木|落叶层,本地植物|乡土植物|多层植被|蜜源|食源|花果序列,植被|植物|群落|栖息地|林地,生物|多样性|乡土|植被|生态,宁波生态走廊,
+1-04-002,生物多样性,栖息地斑块镶嵌,"不同尺度的绿地斑块（大型公园-社区绿地-口袋公园）；斑块间的连通廊道；边缘效应利用；生境异质性营造",栖息地斑块镶嵌,生境斑块|绿地斑块|斑块镶嵌|栖息地网络,生物多样性|栖息地|生态斑块,栖息地斑块镶嵌,大型公园|社区绿地|口袋公园|斑块|连通廊道|边缘效应|生境异质性|镶嵌,绿地斑块|公园网络|生态节点|踏脚石|栖息地连接,绿地|公园|廊道|栖息地|空间,生物|多样性|栖息地|斑块|连通,上海后滩湿地公园,
+1-04-003,生物多样性,生态岛与生物通道,"孤立生态岛（不受干扰的鸟类/昆虫栖息地）；水下生态岛；生物通道（绿桥、鱼道、涵洞）；stepping stones设计",生态岛与生物通道,生物通道|生态岛屿|踏脚石|绿桥|鱼道,生物多样性|栖息地|生态连通,生态岛与生物通道,孤立生态岛|鸟类栖息地|昆虫栖息地|水下生态岛|生物通道|绿桥|鱼道|涵洞|stepping stones,生态岛|生物桥|动物通道|迁徙廊道|踏脚石,栖息地|岛屿|通道|桥梁|设施,生物|多样性|生态|连通|岛屿,伦敦奥林匹克公园,
+1-04-004,生物多样性,授粉者花园,"本土开花植物专类园（蝶类、蜂类吸引）；蝴蝶花园；昆虫旅馆；鸟类喂食站；巢箱系统；蜜源植物带",授粉者花园,传粉者花园|昆虫花园|蝴蝶花园|蜜蜂花园,生物多样性|花园|栖息地,授粉者花园,本土开花植物|蝶类|蜂类|蝴蝶花园|昆虫旅馆|鸟类喂食站|巢箱|蜜源植物,传粉花园|昆虫屋|鸟食台|蜂箱|蜜源带,花园|植物|动物|设施|栖息地,生物|多样性|授粉|昆虫|鸟类,纽约高线公园,
+1-04-005,生物多样性,夜间生态照明,"低色温/低亮度照明；定向照明减少天空辉光；昆虫友好型灯具；月光模拟系统；夜间生态观察设施",夜间生态照明,生态照明|暗夜照明|低色温照明|昆虫友好照明,生物多样性|照明|生态设施,夜间生态照明,低色温|低亮度|定向照明|天空辉光|昆虫友好灯具|月光模拟|夜间生态观察,暗灯|生态灯|低照度|防眩光|夜间照明,照明|设施|灯光|夜间|生态,生物|多样性|夜间|生态|照明,荷兰埃因霍温暗夜公园,
+1-04-006,生物多样性,声景设计,"水声（跌水、溪流）、风声（竹林、松涛）、鸟鸣（引鸟设施）、虫鸣（栖息地营造）的综合设计；声景步道",声景设计,声音景观|生态声景|自然声景,生物多样性|声环境|生态设计,声景设计,水声|跌水|溪流|风声|竹林|松涛|鸟鸣|引鸟设施|虫鸣|声景步道,自然声|水声|风声|鸟声|虫声|声景,声音|景观|设施|步道|自然,生物|多样性|声景|生态|感官,德国柏林泰格尔机场废弃地,
+1-05-001,微气候调节,城市风道,"宽阔林荫道（行道树冠幅连接）；建筑高度梯度控制；绿地与水体串联的冷源通道；主导风向的街道走向；通风口与风塔",城市风道,通风廊道|风道|冷源通道|通风带,微气候|风环境|通风,城市风道,宽阔林荫道|行道树|冠幅连接|建筑高度梯度|低层通风带|绿地|水体|冷源通道|主导风向|街道走向|通风口|风塔,风廊|通风道|冷巷|风道设计|通风走廊,道路|绿地|建筑|水体|设施,微气候|风道|通风|降温|气候,北京奥林匹克森林公园,
+1-05-002,微气候调节,冷岛效应营造,"大型公园/湿地作为冷源；水体蒸发降温；高反射率铺装；遮阴设施；喷雾系统；植被覆盖的公共空间",冷岛效应营造,城市冷岛|冷源营造|降温空间|冷却效应,微气候|降温|热岛缓解,冷岛效应营造,大型公园|湿地|冷源|水体蒸发|降温|高反射率铺装|遮阴|喷雾系统|植被覆盖|公共空间,冷源|凉岛|降温设施|喷雾|遮阳|反射铺装,公园|水体|铺装|设施|植被|空间,微气候|降温|冷岛|热岛|舒适,新加坡滨海湾花园,
+1-05-003,微气候调节,绿色屋顶降温,"屋顶植被层隔热；蒸腾作用降温；屋顶花园休闲空间；降低建筑能耗；改善屋顶小气候；雨水滞留",绿色屋顶降温,屋顶降温|植被屋顶隔热|屋顶生态降温,微气候|屋顶|降温|节能,绿色屋顶降温,屋顶植被层|隔热|蒸腾作用|降温|屋顶花园|休闲|降低能耗|屋顶小气候|雨水滞留,种植屋面降温|空中花园|生态屋顶|隔热层,屋顶|植被|建筑|花园|设施,微气候|降温|节能|雨水|屋顶,东京六本木新城,
+1-05-004,微气候调节,垂直绿化立面,"建筑立面绿化（爬藤/模块化系统）；阳台绿化；空中树坛；立体花园；降低墙面温度；改善建筑微气候",垂直绿化立面,立面绿化|垂直花园|建筑绿化|立体绿化,微气候|立面|绿化|降温,垂直绿化立面,建筑立面绿化|爬藤|模块化系统|阳台绿化|空中树坛|立体花园|降低墙面温度|建筑微气候,绿墙|植物墙|攀援绿化|阳台花园|立面生态,建筑|立面|植物|阳台|设施,微气候|绿化|降温|立面|生态,米兰垂直森林,
+1-05-005,微气候调节,水体蒸发降温,"喷泉、跌水、溪流等动态水景；蒸发冷却效应；水雾系统；亲水空间；湿度调节",水体蒸发降温,水景降温|蒸发冷却|喷雾降温|水体降温,微气候|水景|降温|湿度,水体蒸发降温,喷泉|跌水|溪流|动态水景|蒸发冷却|水雾系统|亲水空间|湿度调节,水雾|喷雾|流水|水景设施|蒸发散热,水体|设施|景观|空间|湿度,微气候|降温|水景|蒸发|湿度,多哈卡塔尔明珠,
+1-05-006,微气候调节,林荫道系统,"双排或多排行道树；冠幅交织形成连续绿盖；乡土落叶/常绿树种；街道高宽比控制；遮阴率最大化",林荫道系统,林荫大道|行道树系统|林荫路|绿盖,微气候|遮阴|街道|绿化,林荫道系统,双排行道树|多排行道树|冠幅交织|连续绿盖|乡土落叶|常绿树种|街道高宽比|遮阴率,林荫路|树阵|绿廊|遮阴道|树盖,道路|树木|植被|街道|空间,微气候|遮阴|街道|绿化|凉爽,巴黎香榭丽舍大道,
+1-05-007,微气候调节,反射性铺装,"高反射率/高发射率铺装材料；浅色铺装；相变材料；降低地表温度；减少热岛效应",反射性铺装,高反射铺装|浅色铺装|降温铺装|反射路面,微气候|铺装|降温|热岛,反射性铺装,高反射率|高发射率|浅色铺装|相变材料|降低地表温度|减少热岛|反射材料,浅色路面|冷屋顶|降温路面|高反照率铺装,铺装|道路|广场|材料|温度,微气候|铺装|降温|热岛|反射,洛杉矶reflective pavement试点,
+1-05-008,微气候调节,建筑形态优化,"建筑间距优化；建筑朝向与风向匹配；中庭通风设计；架空层；骑楼/檐廊系统；风压通风与热压通风结合",建筑形态优化,建筑通风优化|风压通风|热压通风|架空通风,微气候|建筑|通风|形态,建筑形态优化,建筑间距|建筑朝向|风向匹配|中庭通风|架空层|骑楼|檐廊|风压通风|热压通风,建筑布局|通风设计|架空空间|通透布局|风廊,建筑|空间|通风|结构|设施,微气候|通风|建筑|形态|降温,香港中环至半山自动扶梯,
+1-06-001,绿色基础设施,绿色街道,"道路中央/两侧绿化带；生物滞留带；行道树与灌木结合；透水铺装人行道；自行车道与步行道分离；街道家具绿化",绿色街道,生态街道|可持续街道|绿色道路,绿色基础设施|街道|生态道路,绿色街道,道路中央绿化带|两侧绿化带|生物滞留带|行道树|灌木|透水铺装|人行道|自行车道|步行道分离|街道家具绿化,景观道路|生态路|林荫街道|海绵街道,道路|绿地|植被|铺装|设施,绿色|基础设施|街道|生态|交通,纽约高线公园,
+1-06-002,绿色基础设施,口袋公园,"500-5000㎡小型绿地；社区花园；儿童自然游乐场；雨水花园集成；多功能活动空间；邻里社交节点",口袋公园,袖珍公园|迷你公园|社区小公园|小型绿地,绿色基础设施|公园|社区绿地,口袋公园,小型绿地|社区花园|儿童自然游乐场|雨水花园|多功能活动|邻里社交|500-5000㎡,小公园|社区绿地|街角公园|微型公园,公园|绿地|社区|设施|儿童|活动,绿色|基础设施|社区|公园|休闲,伦敦口袋公园网络,
+1-06-003,绿色基础设施,社区农园,"可食地景；社区支持农业（CSA）；都市农田；堆肥设施；农事教育；季节性种植与收获活动",社区农园,社区菜园|都市农园|可食景观|CSA农场,绿色基础设施|农业|社区,社区农园,可食地景|社区支持农业|CSA|都市农田|堆肥设施|农事教育|季节性种植|收获,社区菜园|市民农园|城市农场|屋顶菜园|共享农田,农园|社区|设施|教育|农业,绿色|基础设施|农业|社区|可食,纽约布鲁克林Grange农场,
+1-06-004,绿色基础设施,生态停车场,"植草砖/透水铺装车位；树荫停车；雨水收集与利用；充电桩与绿化结合；生态过滤带",生态停车场,绿色停车场|透水停车场|植被停车场,绿色基础设施|停车场|生态设施,生态停车场,植草砖|透水铺装车位|树荫停车|雨水收集|充电桩|绿化结合|生态过滤带,植草格|生态车位|绿荫停车场|海绵停车场,停车场|铺装|植被|设施|雨水,绿色|基础设施|停车|生态|透水,德国弗莱堡Vauban社区,
+1-06-005,绿色基础设施,绿色屋顶农场,"屋顶蔬菜种植；果树园；养蜂场；雨水灌溉系统；轻质种植基质；社区共享农业",绿色屋顶农场,屋顶农场|空中农场|屋顶农业|都市农业,绿色基础设施|屋顶|农业,绿色屋顶农场,屋顶蔬菜|果树园|养蜂场|雨水灌溉|轻质种植基质|社区共享农业|屋顶种植,空中菜园|屋顶农庄|天空农场|种植屋面,屋顶|农业|植物|设施|社区,绿色|基础设施|屋顶|农业|社区,新加坡皮克林酒店,
+1-06-006,绿色基础设施,雨水收集系统,"建筑屋面雨水收集；地面径流收集；地下蓄水池；中水回用系统；灌溉系统；水景补水",雨水收集系统,雨水回收|雨水利用|雨水harvesting|中水系统,绿色基础设施|雨水|水资源,雨水收集系统,屋面雨水收集|地面径流收集|地下蓄水池|中水回用|灌溉系统|水景补水|雨水收集,雨水罐|集水池|回用系统|节水设施|集雨设施,建筑|水体|设施|地下|灌溉,绿色|基础设施|雨水|收集|回用,香港启德发展区,
+1-06-007,绿色基础设施,可食地景,"果树、蔬菜、香草等食用植物替代观赏植物；可食景观步道；采摘体验；社区共享；季节性变化",可食地景,可食景观|食用园艺|食物景观|edible landscape,绿色基础设施|农业|景观,可食地景,果树|蔬菜|香草|食用植物|可食景观步道|采摘体验|社区共享|季节性变化,食用花园|果蔬景观|食物森林|采摘园|可食绿化,植物|景观|步道|社区|农业,绿色|基础设施|可食|景观|农业,美国西雅图Beacon Food Forest,
+1-06-008,绿色基础设施,疗愈花园,"芳香植物配置；触觉体验路径；冥想空间；康复花园；五感设计；无障碍设施；私密与开放空间平衡",疗愈花园,康复花园|感官花园|治疗花园|五感花园,绿色基础设施|花园|康复|疗愈,疗愈花园,芳香植物|触觉体验|冥想空间|康复花园|五感设计|无障碍设施|私密空间|开放空间|平衡,保健花园|静思花园|芳香园|触觉园|康复景观,花园|植物|设施|空间|无障碍,绿色|基础设施|疗愈|康复|花园,美国波特兰Legacy Emanuel医院,
+1-07-001,再自然化修复,河道再蜿蜒化,"恢复河流自然弯曲形态；取消裁弯取直；增加河流长度与栖息地多样性；深潭浅滩序列；河岸植被缓冲带",河道再蜿蜒化,河流再自然化|河道蜿蜒恢复|取消裁弯取直,再自然化|河流修复|生态修复,河道再蜿蜒化,自然弯曲形态|取消裁弯取直|增加河流长度|栖息地多样性|深潭浅滩|河岸植被缓冲带,蜿蜒河道|自然河流|曲流恢复|生态河道,河流|形态|植被|栖息地|修复,再自然化|修复|河道|生态|河流,台州永宁江生态恢复,
+1-07-002,再自然化修复,深潭浅滩恢复,"河床地形异质性恢复；深潭（鱼类越冬）+浅滩（产卵场）；砾石底质；倒木与根系栖息地；流速变化区",深潭浅滩恢复,河床异质性恢复|深潭浅滩序列|鱼类栖息地恢复,再自然化|河流修复|栖息地,深潭浅滩恢复,河床地形|异质性|深潭|鱼类越冬|浅滩|产卵场|砾石底质|倒木|根系栖息地|流速变化,深潭|浅滩|砾石河床|倒木栖息地|流速区,河流|地形|栖息地|鱼类|底质,再自然化|修复|河流|栖息地|生态,沈阳建筑大学校园稻田,
+1-07-003,再自然化修复,乡土野草护坡,"乡土野草替代人工草坪；自然演替过程；低维护管理；野花带；草坡护岸；自然草地生态系统",乡土野草护坡,乡土草坡|野草护坡|自然草坡|野花护坡,再自然化|护坡|生态护岸,乡土野草护坡,乡土野草|替代人工草坪|自然演替|低维护|野花带|草坡护岸|自然草地|野草,乡土植被护坡|自然草坪|野花坡|生态草坡,植被|护坡|草地|野花|土壤,再自然化|护坡|乡土|野草|生态,德国柏林滕珀尔霍夫机场,
+1-07-004,再自然化修复,湿地生态修复,"湿地水文恢复；水生植被重建；鸟类栖息地营造；水质自然净化；生态浮岛；季节性水位波动",湿地生态修复,湿地恢复|湿地重建|生态湿地修复,再自然化|湿地|生态修复,湿地生态修复,湿地水文恢复|水生植被重建|鸟类栖息地|水质自然净化|生态浮岛|季节性水位波动,湿地修复|水文恢复|植被重建|鸟类湿地|浮岛湿地,湿地|水体|植被|鸟类|生态,再自然化|修复|湿地|生态|净化,上海后滩湿地公园,
+1-07-005,再自然化修复,工业遗址生态再生,"工业遗址植被自然演替；污染土壤植物修复；保留工业遗迹作为生态展示；荒野美学；低干预设计",工业遗址生态再生,工业遗址修复|后工业生态|工业荒野|遗址自然再生,再自然化|工业遗产|生态修复,工业遗址生态再生,工业遗址|植被自然演替|污染土壤|植物修复|工业遗迹|生态展示|荒野美学|低干预,工业废弃地|棕地修复|工业自然|后工业景观|荒野公园,工业|遗址|植被|土壤|景观,再自然化|修复|工业|遗址|生态,德国鲁尔区北杜伊斯堡景观公园,
+1-07-006,再自然化修复,最小干预设计,"最少的人工干预；保留场地自然过程；野花草甸；自然水坑；乡土物种自然侵入；观赏性与生态性平衡",最小干预设计,低干预设计|轻触设计|最少干预|自然过程保留,再自然化|低干预|生态修复,最小干预设计,最少人工干预|保留自然过程|野花草甸|自然水坑|乡土物种|自然侵入|观赏性|生态性平衡,轻介入|微干预|自然演替|荒野设计|低影响,自然|过程|植被|水体|生态,再自然化|最小干预|生态|自然,秦皇岛汤河公园,
+1-07-007,再自然化修复,针灸式景观介入,"点状精准介入；针灸式景观节点；最小工程量；最大化自然过程；人工与自然融合；低影响开发",针灸式景观介入,针灸景观|点状介入|精准介入|最小工程量,再自然化|针灸式|低影响开发,针灸式景观介入,点状精准介入|针灸式景观节点|最小工程量|最大化自然过程|人工与自然融合|低影响开发|LID,针灸式更新|点状更新|精准景观|轻介入设计,介入|节点|自然|人工|工程,再自然化|针灸|介入|低影响|自然,金华浦阳江生态廊道,
+1-07-008,再自然化修复,生态水净化系统,"人工湿地系统；表流/潜流湿地；植物-微生物协同净化；水质监测展示；教育解说；景观化水处理设施",生态水净化系统,人工湿地净化|生态水处理|景观化水处理|水质净化系统,再自然化|水处理|人工湿地,生态水净化系统,人工湿地|表流湿地|潜流湿地|植物微生物协同|水质监测|教育解说|景观化水处理|净化设施,生态净化池|植物净化系统|水净化景观|水质净化展示,湿地|水体|植物|微生物|设施,再自然化|净化|水质|生态|湿地,成都活水公园,
+2-01-001,文化基因转译,[传统合院]院落围合与等级序列,"现代共享中庭；立体庭院系统；围合式办公/居住集群；钢结构框架替代木构架；玻璃幕墙围合替代实墙；天窗/采光顶替代天井；电梯/扶梯替代游廊",[传统合院]院落围合与等级序列,合院围合|等级序列|传统合院空间|院落肌理,文化基因|传统合院|合院,[传统合院]院落围合与等级序列,现代共享中庭|立体庭院|围合式集群|钢结构框架|玻璃幕墙|天窗|采光顶|天井|电梯|扶梯,中庭|庭院|围合|钢构|玻璃顶|天井|共享空间,建筑|空间|结构|界面|交通设施|庭院,传统|现代|院落|等级|序列|围合,北京菊儿胡同新四合院,CULTURE_GENE
+2-01-002,文化基因转译,[传统合院]围合边界界面逻辑,"中庭采光通风系统；垂直院落（空中花园）；内向型社区中心；混凝土剪力墙+玻璃幕墙；中庭机械通风系统；智能遮阳系统",[传统合院]围合边界界面逻辑,合院界面|院落边界|围合空间|内外有别,文化基因|传统合院|合院,[传统合院]围合边界界面逻辑,中庭采光|垂直院落|空中花园|内向型社区中心|混凝土剪力墙|玻璃幕墙|机械通风|智能遮阳,中庭|庭院|围合|玻璃墙|通风|遮阳|社区中心,建筑|空间|界面|结构|设施|通风,传统|现代|界面|围合|私密,苏州博物馆,CULTURE_GENE
+2-01-003,文化基因转译,[传统合院]四水归堂水循环意象,"四水归堂意象的雨水收集中庭；家庭伦理投射的社区共享空间；雨水收集系统演绎四水归堂；光伏采光顶；中庭绿植墙",[传统合院]四水归堂水循环意象,四水归堂|雨水收集|水循环意象|天井排水,文化基因|传统合院|合院,[传统合院]四水归堂水循环意象,四水归堂|雨水收集中庭|家庭伦理|社区共享|雨水收集系统|光伏采光顶|中庭绿植墙|天井,雨水庭院|水景中庭|光伏天井|生态中庭|归堂水,建筑|中庭|雨水|光伏|绿植|天井,传统|现代|雨水|伦理|天井|归堂,北京松美术馆,CULTURE_GENE
+2-02-001,文化基因转译,[岭南骑楼]灰空间复合界面,"有盖步行系统；商业连廊网络；骑楼式商业界面；钢筋混凝土柱廊替代砖石柱；玻璃/金属遮阳构件替代木檐；机械通风+自然通风混合系统",[岭南骑楼]灰空间复合界面,骑楼灰空间|柱廊|连续界面|商业界面,文化基因|岭南骑楼|骑楼,[岭南骑楼]灰空间复合界面,有盖步行系统|商业连廊|骑楼式商业界面|钢筋混凝土柱廊|玻璃遮阳|金属遮阳|木檐|机械通风|自然通风,骑楼街|柱廊|连廊|遮阳|通风|灰空间,街道|建筑|界面|柱廊|遮阳|通风,岭南|骑楼|灰空间|界面|商业,广州恩宁路永庆坊,CULTURE_GENE
+2-02-002,文化基因转译,[岭南骑楼]商住混合垂直叠合,"立体骑楼（空中连廊）；风雨廊系统；遮阳通风幕墙；钢结构连廊系统；玻璃顶棚；自动扶梯连接上下层",[岭南骑楼]商住混合垂直叠合,商住混合|垂直功能|立体骑楼|风雨廊,文化基因|岭南骑楼|骑楼,[岭南骑楼]商住混合垂直叠合,立体骑楼|空中连廊|风雨廊|遮阳通风幕墙|钢结构连廊|玻璃顶棚|自动扶梯|商住混合,空中骑楼|连廊系统|商业连廊|垂直混合|风雨廊,建筑|连廊|幕墙|结构|交通|商业,岭南|骑楼|商住|垂直|混合,厦门中山路,CULTURE_GENE
+2-02-003,文化基因转译,[岭南骑楼]湿热气候通风遮阳,"骑楼跨街连接的现代演绎；湿热气候适应性建筑表皮；光伏遮阳一体化；双层通风幕墙；智能感应遮阳",[岭南骑楼]湿热气候通风遮阳,湿热适应|通风遮阳|骑楼遮阳|气候适应性,文化基因|岭南骑楼|骑楼,[岭南骑楼]湿热气候通风遮阳,骑楼跨街连接|湿热气候|适应性表皮|光伏遮阳|双层通风幕墙|智能感应遮阳|通风|遮阳,遮阳系统|通风幕墙|气候表皮|智能遮阳|光伏一体化,建筑|表皮|遮阳|通风|气候|智能,岭南|骑楼|湿热|气候|遮阳,新加坡店屋,CULTURE_GENE
+2-03-001,文化基因转译,[传统木构架]榫卯模数建构,"钢结构仿木构意象；胶合木GLT现代演绎；节点暴露的建构美学；钢构件焊接/螺栓连接演绎榫卯逻辑；胶合木替代原木；BIM模数化设计",[传统木构架]榫卯模数建构,榫卯结构|模数化|抬梁穿斗|木构现代演绎,文化基因|传统木构架|木构,[传统木构架]榫卯模数建构,钢结构仿木构|胶合木|GLT|节点暴露|建构美学|焊接|螺栓|榫卯逻辑|胶合木|原木|BIM模数化,钢木构|胶合木|树状结构|节点美学|现代木构,结构|建筑|材料|节点|木构|钢构,传统|现代|木构|榫卯|模数,日本岐阜媒体中心,CULTURE_GENE
+2-03-002,文化基因转译,[传统木构架]柔性可拆卸结构,"树状结构柱；编织表皮；可拆卸装配式建筑；碳纤维增强复合材料；3D打印节点；预制装配系统",[传统木构架]柔性可拆卸结构,可拆卸结构|柔性结构|树状柱|编织表皮,文化基因|传统木构架|木构,[传统木构架]柔性可拆卸结构,树状结构柱|编织表皮|可拆卸|装配式|碳纤维|复合材料|3D打印节点|预制装配,树形柱|编织立面|可移动建筑|临时建筑|预制件,结构|建筑|材料|表皮|装配式,传统|现代|木构|柔性|可拆卸,中国美术学院象山校区,CULTURE_GENE
+2-03-003,文化基因转译,[传统木构架]举折屋顶与斗拱,"举折曲线屋顶的现代演绎；斗拱意象的抽象化；模数化设计系统；参数化设计生成举折曲线；钢结构斗拱抽象化；玻璃填充替代纸窗/木板",[传统木构架]举折屋顶与斗拱,举折屋顶|斗拱|曲线屋顶|模数化设计,文化基因|传统木构架|木构,[传统木构架]举折屋顶与斗拱,举折曲线|屋顶现代演绎|斗拱意象|抽象化|模数化|参数化设计|钢结构斗拱|玻璃填充|纸窗|木板,坡屋顶|曲面顶|斗拱装饰|参数化屋顶|现代斗拱,建筑|屋顶|结构|装饰|材料|参数化,传统|现代|木构|屋顶|斗拱,杭州国家版本馆,CULTURE_GENE
+2-04-001,文化基因转译,[传统纹样]吉祥象征与韵律,"现代铺装图案；参数化立面纹理；穿孔金属板图案；激光切割/水刀切割技术；参数化设计生成图案；数控雕刻",[传统纹样]吉祥象征与韵律,吉祥图案|象征纹样|重复韵律|现代铺装图案,文化基因|传统纹样|图案,[传统纹样]吉祥象征与韵律,现代铺装图案|参数化立面纹理|穿孔金属板|激光切割|水刀切割|参数化设计|数控雕刻|吉祥象征|韵律,参数化图案|立面纹理|铺装纹样|穿孔板|切割图案,纹样|图案|铺装|立面|材料|参数化,传统|现代|纹样|吉祥|韵律,北京大兴机场,CULTURE_GENE
+2-04-002,文化基因转译,[传统纹样]材质工艺装饰性,"陶瓷/玻璃马赛克壁画；数字投影映射；3D打印装饰构件；陶瓷薄板/岩板现代工艺；LED光雕；数字投影映射",[传统纹样]材质工艺装饰性,木雕砖雕石雕|彩绘|陶瓷壁画|马赛克|装饰工艺,文化基因|传统纹样|图案,[传统纹样]材质工艺装饰性,陶瓷|玻璃马赛克|壁画|数字投影|3D打印装饰|陶瓷薄板|岩板|LED光雕|投影映射|木雕|砖雕|石雕|彩绘,装饰壁画|数字雕刻|光影装饰|现代工艺|LED装饰,纹样|装饰|材料|工艺|数字|投影,传统|现代|纹样|工艺|装饰,上海世博会中国馆,CULTURE_GENE
+2-04-003,文化基因转译,[传统纹样]连续图案组织,"二方连续图案的参数化生成；正负形关系的立体化；对称均衡的现代抽象；算法生成二方连续；3D打印立体图案；动态LED显示",[传统纹样]连续图案组织,二方连续|四方连续|正负形|对称均衡|图案组织,文化基因|传统纹样|图案,[传统纹样]连续图案组织,二方连续|参数化生成|正负形|立体化|对称均衡|现代抽象|算法生成|3D打印|动态LED|四方连续,连续图案|参数化纹理|立体图案|对称构图|算法图案,纹样|图案|参数化|立体|对称|算法,传统|现代|纹样|连续|图案,苏州诚品书店,CULTURE_GENE
+2-05-001,文化基因转译,[传统街巷]窄巷密网与社交尺度,"窄巷式商业街区；共享街道；立体街巷系统；混凝土/石材铺装替代青石板；预制构件替代手工砖砌；智能照明系统",[传统街巷]窄巷密网与社交尺度,窄巷密网|邻里交往|街巷尺度|模糊空间|共享街道,文化基因|传统街巷|里弄,[传统街巷]窄巷密网与社交尺度,窄巷式商业街区|共享街道|立体街巷|混凝土铺装|石材铺装|青石板|预制构件|手工砖砌|智能照明,窄巷|商业街|共享街道|里弄|巷道|街巷网络,街道|商业|铺装|照明|建筑|空间,传统|现代|街巷|窄巷|社交,上海新天地,CULTURE_GENE
+2-05-002,文化基因转译,[传统街巷]步行慢速交通,"口袋广场网络；可渗透界面（折叠门、旋转窗）；慢速交通优先；隐藏式基础设施（管线入地）；可移动街道家具；模块化铺装",[传统街巷]步行慢速交通,步行优先|慢速交通|界面连续性|口袋广场|可渗透界面,文化基因|传统街巷|里弄,[传统街巷]步行慢速交通,口袋广场|可渗透界面|折叠门|旋转窗|慢速交通|隐藏基础设施|管线入地|可移动家具|模块化铺装,步行街区|慢行道|无车街道|渗透界面|广场网络,街道|广场|界面|家具|铺装|设施,传统|现代|街巷|步行|慢速,成都宽窄巷子,CULTURE_GENE
+2-05-003,文化基因转译,[传统街巷]里坊到街巷演变,"界面连续性控制；天际线梯度管理；公共与私密的模糊过渡；玻璃/金属折叠门；旋转窗系统；智能感应界面",[传统街巷]里坊到街巷演变,里坊制|街巷制|商业居住混合|公私过渡|界面连续,文化基因|传统街巷|里弄,[传统街巷]里坊到街巷演变,界面连续性|天际线梯度|公共私密过渡|玻璃折叠门|金属折叠门|旋转窗|智能感应界面|里坊|街巷,历史街区|传统街巷|商业居住|界面控制|天际线管理,街道|建筑|界面|门窗|天际线|空间,传统|现代|街巷|里坊|界面,福州三坊七巷,CULTURE_GENE
+2-06-001,文化基因转译,[传统园林]宛自天开自然观,"屋顶花园/空中园林；室内景观中庭；微地形公园；现代防水/种植技术；轻质种植土；自动灌溉",[传统园林]宛自天开自然观,虽由人作宛自天开|移步换景|自然观|空间序列|屋顶花园,文化基因|传统园林|园林,[传统园林]宛自天开自然观,屋顶花园|空中园林|室内景观中庭|微地形公园|防水种植技术|轻质种植土|自动灌溉|移步换景|自然观,空中花园|室内庭院|微地形|景观中庭|园林化,园林|屋顶|中庭|地形|技术|灌溉,传统|现代|园林|自然|序列,苏州博物馆新馆,CULTURE_GENE
+2-06-002,文化基因转译,[传统园林]借景框景视线组织,"框景式建筑开口；借景幕墙；数字山水装置；玻璃/金属框景构件；LED屏数字景观；AR增强现实借景",[传统园林]借景框景视线组织,借景|框景|对景|漏景|夹景|视线组织|山水意境,文化基因|传统园林|园林,[传统园林]借景框景视线组织,框景式建筑开口|借景幕墙|数字山水装置|玻璃框景|金属框景|LED屏|数字景观|AR借景|增强现实,景框|取景窗|景观幕墙|数字景观|借景设计,建筑|开口|幕墙|景观|数字|AR,传统|现代|园林|借景|视线,上海八分园,CULTURE_GENE
+2-06-003,文化基因转译,[传统园林]小中见大的空间节奏,"曲径通幽的室内动线；虚实对比的空间节奏；小中见大的压缩释放；参数化地形设计；智能喷雾系统；光纤模拟月光",[传统园林]小中见大的空间节奏,小中见大|曲径通幽|空间压缩|虚实对比|空间节奏,文化基因|传统园林|园林,[传统园林]小中见大的空间节奏,曲径通幽|室内动线|虚实对比|空间节奏|小中见大|压缩释放|参数化地形|智能喷雾|光纤月光|模拟月光,曲折路径|流动空间|虚实空间|地形设计|喷雾景观,园林|空间|动线|地形|喷雾|光线,传统|现代|园林|空间|节奏,东京根津美术馆,CULTURE_GENE
+2-07-001,文化基因转译,[传统市集]周期性聚集社交经济,"创意市集空间；快闪店系统；可移动摊位模块；模块化集装箱/预制摊位；可充气/可折叠结构；临时铺装系统",[传统市集]周期性聚集社交经济,周期性聚集|社交经济|临时搭建|创意市集|快闪店,文化基因|传统市集|庙会,[传统市集]周期性聚集社交经济,创意市集|快闪店|可移动摊位|模块化集装箱|预制摊位|可充气结构|可折叠结构|临时铺装|周期性聚集|社交经济,市集|快闪|流动摊位|临时建筑|模块化店铺,商业|市集|摊位|建筑|铺装|临时,传统|现代|市集|聚集|临时,北京潘家园旧货市场,CULTURE_GENE
+2-07-002,文化基因转译,[传统市集]露天半露天交易,"节庆广场；临时装置艺术；夜间经济街区；智能照明与音响；移动支付基础设施；WiFi覆盖",[传统市集]露天半露天交易,露天交易|半露天交易|节庆氛围|叫卖表演|夜间经济,文化基因|传统市集|庙会,[传统市集]露天半露天交易,节庆广场|临时装置艺术|夜间经济街区|智能照明|音响|移动支付|WiFi|露天交易|半露天|叫卖|表演,夜市|露天市场|节庆活动|街头表演|夜间商业,广场|商业|照明|音响|支付|网络,传统|现代|市集|节庆|夜间,台北士林夜市,CULTURE_GENE
+2-07-003,文化基因转译,[传统市集]固定与流动摊贩共存,"固定+流动的摊位系统；时间节律的空间切换（早市/夜市/日常）；互动体验区；可移动摊位轨道系统；模块化舞台；临时电力接入系统",[传统市集]固定与流动摊贩共存,固定摊位|流动摊贩|时间节律|早市夜市|空间切换,文化基因|传统市集|庙会,[传统市集]固定与流动摊贩共存,固定摊位|流动摊贩|时间节律|早市|夜市|日常|互动体验|可移动摊位轨道|模块化舞台|临时电力|空间切换,混合摊位|潮汐市集|时间共享|轨道摊位|弹性空间,摊位|市集|空间|时间|舞台|电力,传统|现代|市集|流动|固定,伦敦博罗市场,CULTURE_GENE
+2-08-001,文化基因转译,[传统手工艺]师徒传承身体记忆,"手作体验工坊；非遗展示馆；材料图书馆；现代工具辅助传统工艺；数字化记录与传播；3D扫描/打印辅助修复",[传统手工艺]师徒传承身体记忆,师徒传承|身体记忆|手作体验|非遗展示|材料图书馆,文化基因|传统手工艺|非遗,[传统手工艺]师徒传承身体记忆,手作体验工坊|非遗展示馆|材料图书馆|现代工具|传统工艺|数字化记录|3D扫描|3D打印|辅助修复|师徒传承|身体记忆,手工坊|非遗馆|工匠坊|手作空间|数字非遗,工坊|展示|材料|工艺|数字|修复,传统|现代|手工艺|非遗|传承,杭州手工艺活态馆,CULTURE_GENE
+2-08-002,文化基因转译,[传统手工艺]慢工细活在地材料,"慢速零售空间；工匠驻场计划；开源制造实验室Fab Lab；直播/电商拓展销售渠道；CNC数控工具；激光雕刻",[传统手工艺]慢工细活在地材料,慢工细活|在地材料|材料手感|工具身体|开源制造,文化基因|传统手工艺|非遗,[传统手工艺]慢工细活在地材料,慢速零售|工匠驻场|开源制造实验室|Fab Lab|直播|电商|CNC数控|激光雕刻|慢工细活|在地材料|工具|身体,慢零售|工匠店|制造实验室|数字工坊|数控加工,零售|工坊|制造|工具|材料|数字,传统|现代|手工艺|材料|慢工,景德镇陶溪川,CULTURE_GENE
+2-08-003,文化基因转译,[传统手工艺]作坊展示一体化,"现场制作的可视化展示；定制体验区；工具与材料的触感展示；VR/AR虚拟体验；数字孪生展示；在线定制平台",[传统手工艺]作坊展示一体化,作坊展示|现场制作|可视化|定制体验|触感展示,文化基因|传统手工艺|非遗,[传统手工艺]作坊展示一体化,现场制作|可视化展示|定制体验|工具材料|触感展示|VR体验|AR体验|虚拟体验|数字孪生|在线定制|作坊展示,前店后坊|可视化工坊|定制工坊|数字展示|虚拟作坊,工坊|展示|体验|定制|数字|虚拟,传统|现代|手工艺|作坊|展示,苏州平江路,CULTURE_GENE
+2-09-001,文化基因转译,[传统节庆]时间节律集体记忆,"节庆广场/剧场；临时性装置与永久空间结合；数字互动装置；可移动舞台/座椅系统；投影映射/AR增强；智能灯光控制",[传统节庆]时间节律集体记忆,时间节律|集体记忆|周期性事件|特定空间|节庆广场,文化基因|传统节庆|仪式,[传统节庆]时间节律集体记忆,节庆广场|剧场|临时装置|永久空间|数字互动|可移动舞台|座椅系统|投影映射|AR增强|智能灯光|时间节律|集体记忆,节庆空间|活动广场|临时建筑|互动装置|灯光秀,广场|剧场|装置|舞台|灯光|数字,传统|现代|节庆|时间|集体,自贡灯会,CULTURE_GENE
+2-09-002,文化基因转译,[传统节庆]象征性道具身体实践,"沉浸式体验空间；社区活动中心；可移动舞台/座椅系统；音响系统；社交媒体互动装置；无人机表演",[传统节庆]象征性道具身体实践,象征性道具|身体实践|舞龙|放灯|祭祀|社区认同,文化基因|传统节庆|仪式,[传统节庆]象征性道具身体实践,沉浸式体验|社区活动中心|可移动舞台|座椅|音响|社交媒体互动|无人机表演|舞龙|放灯|祭祀|身体实践,体验空间|社区中心|节庆舞台|互动装置|无人机,空间|中心|舞台|音响|互动|表演,传统|现代|节庆|仪式|身体,哈尔滨冰雪大世界,CULTURE_GENE
+2-09-003,文化基因转译,[传统节庆]临时性空间改造,"临时性空间改造系统（模块化搭建）；象征性道具的现代演绎；公共私人界限消融；模块化搭建系统；快速拆装结构；临时电力/给排水",[传统节庆]临时性空间改造,临时性改造|搭台挂灯|设摊|公共私人界限|模块化搭建,文化基因|传统节庆|仪式,[传统节庆]临时性空间改造,临时性空间改造|模块化搭建|象征性道具|现代演绎|公共私人界限|消融|快速拆装|临时电力|临时给排水|搭台|挂灯|设摊,临时建筑|快闪装置|节庆搭建|弹性空间|临时设施,空间|建筑|模块|电力|设施|临时,传统|现代|节庆|临时|空间,日本越后妻有大地艺术祭,CULTURE_GENE
+2-10-001,文化基因转译,[传统风水]天人合一环境适应,"生态建筑朝向优化；风环境模拟设计；微气候调节；CFD风环境模拟；日照分析软件；GIS地形分析",[传统风水]天人合一环境适应,天人合一|因地制宜|环境适应|山水格局|整体观,文化基因|传统风水|堪舆,[传统风水]天人合一环境适应,生态建筑朝向|风环境模拟|微气候调节|CFD|日照分析|GIS地形|天人合一|因地制宜|环境适应,风环境|日照分析|气候设计|生态朝向|地形分析,建筑|环境|气候|风|日照|地形,传统|现代|风水|环境|生态,香港中银大厦,CULTURE_GENE
+2-10-002,文化基因转译,[传统风水]藏风聚气空间组织,"山水城市格局；景观视觉走廊；龙脉绿道；生态廊道规划；低影响开发（LID）；海绵城市技术",[传统风水]藏风聚气空间组织,藏风聚气|空间组织|四象八卦|方位秩序|象征性方位,文化基因|传统风水|堪舆,[传统风水]藏风聚气空间组织,山水城市|景观视觉走廊|龙脉绿道|生态廊道|低影响开发|LID|海绵城市|藏风聚气|四象|八卦|方位,山水格局|风水格局|景观轴|生态廊道|绿色基础设施,城市|景观|绿道|廊道|生态|海绵,传统|现代|风水|格局|空间,深圳前海,CULTURE_GENE
+2-10-003,文化基因转译,[传统风水]水系引导地势利用,"水系引导的景观设计；地势利用的地形设计；象征性植物的现代配置；地源热泵；雨水花园；生态护岸",[传统风水]水系引导地势利用,水系引导|地势利用|植物配置|风水智慧|山水格局,文化基因|传统风水|堪舆,[传统风水]水系引导地势利用,水系引导|景观设计|地势利用|地形设计|象征性植物|地源热泵|雨水花园|生态护岸|风水|堪舆,水系设计|地形利用|风水植物|生态水系|能源利用,水系|景观|地形|植物|能源|生态,传统|现代|风水|水系|地势,成都麓湖生态城,CULTURE_GENE
+2-11-001,文化基因转译,[传统城墙]边界标识防御通行,"城市线性公园（城墙遗址公园）；城门式地标建筑；遗址保护技术（玻璃罩覆盖）；钢结构悬挑步道；灯光秀/投影映射",[传统城墙]边界标识防御通行,边界标识|防御通行|厚重体量|仪式感|城墙遗址公园,文化基因|传统城墙|城门,[传统城墙]边界标识防御通行,城市线性公园|城墙遗址公园|城门式地标|遗址保护|玻璃罩覆盖|钢结构悬挑步道|灯光秀|投影映射|边界|防御|通行,城墙公园|遗址步道|城门建筑|保护展示|灯光演绎,公园|城墙|建筑|步道|遗址|灯光,传统|现代|城墙|边界|遗址,西安城墙,CULTURE_GENE
+2-11-002,文化基因转译,[传统城墙]城内外空间过渡,"空中步道（城墙上方）；博物馆/展览馆；观景平台；数字解说系统；AR历史重现；智能照明",[传统城墙]城内外空间过渡,城内外过渡|瞭望观景|制高点|城门洞|空间压缩,文化基因|传统城墙|城门,[传统城墙]城内外空间过渡,空中步道|城墙上方|博物馆|展览馆|观景平台|数字解说|AR历史重现|智能照明|城门洞|空间压缩,城墙步道|空中走廊|观景楼|数字展示|历史重现,城墙|步道|建筑|平台|照明|数字,传统|现代|城墙|过渡|空间,南京城墙,CULTURE_GENE
+2-11-003,文化基因转译,[传统城墙]城墙根社会生活,"城墙根的社会空间复兴；历史层积的展示系统；城门洞的空间压缩体验；玻璃栈道；透明观景台；历史层积可视化展示",[传统城墙]城墙根社会生活,城墙根|环城公园|城墙集市|历史层积|社会空间,文化基因|传统城墙|城门,[传统城墙]城墙根社会生活,城墙根|社会空间复兴|历史层积|展示系统|城门洞|空间压缩|玻璃栈道|透明观景台|可视化展示|环城公园|城墙集市,城墙公园|社区空间|历史展示|玻璃观景|层积展示,城墙|公园|社区|栈道|展示|历史,传统|现代|城墙|生活|社区,大同城墙,CULTURE_GENE
+2-12-001,文化基因转译,[传统塔楼阁]垂直地标瞭望观景,"现代步行桥/观景塔；电视塔/通信塔的文化包装；钢结构/混凝土核心筒；玻璃幕墙；高速电梯；阻尼器抗震",[传统塔楼阁]垂直地标瞭望观景,垂直地标|瞭望观景|层层出挑|轮廓|观景塔,文化基因|传统塔|楼阁,[传统塔楼阁]垂直地标瞭望观景,现代步行桥|观景塔|电视塔|通信塔|文化包装|钢结构|混凝土核心筒|玻璃幕墙|高速电梯|阻尼器|抗震|瞭望|观景,观景塔|瞭望塔|电视塔|文化塔|地标塔,塔|建筑|结构|电梯|观景|抗震,传统|现代|塔|地标|垂直,上海东方明珠,CULTURE_GENE
+2-12-002,文化基因转译,[传统塔楼阁]宗教文化象征,"高层建筑的塔式收分；螺旋观景平台；空中餐厅；LED夜景照明；旋转餐厅机械系统；观景望远镜",[传统塔楼阁]宗教文化象征,宗教象征|文化象征|天际线节点|远观近游|塔式收分,文化基因|传统塔|楼阁,[传统塔楼阁]宗教文化象征,高层建筑|塔式收分|螺旋观景平台|空中餐厅|LED夜景|旋转餐厅|机械系统|观景望远镜|宗教|文化|象征,塔楼|收分建筑|旋转餐厅|观景平台|灯光塔,塔|建筑|餐厅|平台|照明|观景,传统|现代|塔|象征|文化,广州塔,CULTURE_GENE
+2-12-003,文化基因转译,[传统塔楼阁]塔刹指向性收分,"塔刹意象的抽象化；收分比例的现代演绎；层数象征的功能分区；参数化设计收分；玻璃幕墙演绎层数；光纤塔刹",[传统塔楼阁]塔刹指向性收分,塔刹|指向性|收分比例|层数象征|等级象征,文化基因|传统塔|楼阁,[传统塔楼阁]塔刹指向性收分,塔刹意象|抽象化|收分比例|现代演绎|层数象征|功能分区|参数化设计|玻璃幕墙|光纤塔刹,塔尖|收分建筑|层叠建筑|参数化塔|光纤顶,塔|建筑|参数化|幕墙|光纤|层数,传统|现代|塔|收分|层数,台北101,CULTURE_GENE
+2-13-001,文化基因转译,[传统牌坊照壁]空间界定礼仪秩序,"现代入口门廊；文化景墙；城市雕塑/装置；钢结构/混凝土框架；石材/金属/玻璃幕墙；LED屏/投影",[传统牌坊照壁]空间界定礼仪秩序,空间界定|礼仪秩序|界面元素|象征装饰|文字|入口门廊,文化基因|传统牌坊|照壁,[传统牌坊照壁]空间界定礼仪秩序,现代入口门廊|文化景墙|城市雕塑|装置|钢结构|混凝土框架|石材|金属|玻璃幕墙|LED屏|投影|空间界定|礼仪|秩序,入口门楼|文化墙|纪念装置|现代牌坊|数字景墙,门廊|景墙|雕塑|装置|材料|数字,传统|现代|牌坊|照壁|秩序,北京奥林匹克公园,CULTURE_GENE
+2-13-002,文化基因转译,[传统牌坊照壁]内外空间转折提示,"数字媒体立面；社区入口标识；纪念性构筑物；数控雕刻；发光材料；数字媒体立面",[传统牌坊照壁]内外空间转折提示,内外转折|提示|街道对景|焦点|表彰纪念|社区入口,文化基因|传统牌坊|照壁,[传统牌坊照壁]内外空间转折提示,数字媒体立面|社区入口标识|纪念性构筑物|数控雕刻|发光材料|内外空间转折|提示|街道对景|焦点,数字门楼|社区标识|发光景墙|雕刻立面|纪念门,立面|入口|标识|雕刻|材料|纪念,传统|现代|牌坊|照壁|转折,上海新天地入口,CULTURE_GENE
+2-13-003,文化基因转译,[传统牌坊照壁]开间比例结构装饰,"开间比例的现代抽象；结构性装饰的简化；材质对比（石/钢/玻璃）；钢结构演绎开间；玻璃替代实墙；灯光强化仪式感",[传统牌坊照壁]开间比例结构装饰,三间五间|开间比例|斗拱额枋|结构性装饰|石质木质,文化基因|传统牌坊|照壁,[传统牌坊照壁]开间比例结构装饰,开间比例|现代抽象|结构性装饰|简化|材质对比|石|钢|玻璃|钢结构演绎|玻璃替代|灯光强化|仪式感|斗拱|额枋,抽象牌坊|现代开间|结构装饰|材质对比|灯光仪式,牌坊|开间|结构|装饰|材料|灯光,传统|现代|牌坊|照壁|比例,深圳华侨城,CULTURE_GENE
+2-14-001,文化基因转译,[传统窑洞土楼]内向防御聚族而居,"覆土建筑；半地下建筑；圆形/方形围合住宅；现代夯土技术（stabilized earth）；混凝土结构+覆土；地源热泵",[传统窑洞土楼]内向防御聚族而居,内向防御|聚族而居|厚土夯墙|冬暖夏凉|覆土建筑,文化基因|传统窑洞|土楼,[传统窑洞土楼]内向防御聚族而居,覆土建筑|半地下建筑|圆形围合|方形围合|现代夯土|stabilized earth|混凝土结构|覆土|地源热泵|内向|防御|聚族,覆土住宅|地下建筑|生态窑洞|夯土建筑|热泵住宅,建筑|住宅|地下|覆土|夯土|能源,传统|现代|窑洞|土楼|防御,陕西富平陶艺村,CULTURE_GENE
+2-14-002,文化基因转译,[传统窑洞土楼]向心性空间层叠,"生态窑洞（现代版）；共享中庭住宅；向心性社区；自然采光井；通风塔；太阳能热水",[传统窑洞土楼]向心性空间层叠,向心性空间|层叠生长|横向展开|生态窑洞|共享中庭,文化基因|传统窑洞|土楼,[传统窑洞土楼]向心性空间层叠,生态窑洞|现代版|共享中庭住宅|向心性社区|自然采光井|通风塔|太阳能热水|向心性|层叠,圆形住宅|围合中庭|生态穴居|采光井|通风住宅,建筑|住宅|中庭|采光|通风|能源,传统|现代|窑洞|土楼|向心,福建南靖土楼民宿,CULTURE_GENE
+2-14-003,文化基因转译,[传统窑洞土楼]家族共同体空间投射,"同心圆功能分布的现代演绎；厚墙生态智慧的现代保温技术；防御空间的社区安全；钢筋混凝土核心筒；夯土表皮；智能通风系统",[传统窑洞土楼]家族共同体空间投射,家族共同体|空间投射|公共私密|同心圆分布|防御工事日常化,文化基因|传统窑洞|土楼,[传统窑洞土楼]家族共同体空间投射,同心圆功能|厚墙生态|现代保温|防御空间|社区安全|钢筋混凝土核心筒|夯土表皮|智能通风|家族共同体|空间投射,同心圆住宅|厚墙保温|安全社区|夯土立面|智能通风,住宅|社区|墙体|安全|通风|结构,传统|现代|窑洞|土楼|家族,宁夏银川韩美林艺术馆,CULTURE_GENE
+2-15-001,文化基因转译,[传统廊桥风雨桥]交通社交复合功能,"现代步行桥；有盖商业连桥；景观桥（桥+观景台）；钢箱梁/混凝土拱结构；玻璃/金属屋面；LED照明",[传统廊桥风雨桥]交通社交复合功能,交通社交复合|遮蔽风雨|覆盖空间|步行桥|商业连桥,文化基因|传统廊桥|风雨桥,[传统廊桥风雨桥]交通社交复合功能,现代步行桥|有盖商业连桥|景观桥|观景台|钢箱梁|混凝土拱|玻璃屋面|金属屋面|LED照明|交通|社交,连桥|风雨桥|景观桥|商业桥|廊桥,桥梁|建筑|结构|屋面|照明|景观,传统|现代|廊桥|风雨桥|交通,杭州运河上的现代廊桥,CULTURE_GENE
+2-15-002,文化基因转译,[传统廊桥风雨桥]木构拱桥力学智慧,"廊桥式地铁站/公交站；生态廊桥（野生动物通道）；无障碍坡道；生态桥面（种植）；弹性系泊系统",[传统廊桥风雨桥]木构拱桥力学智慧,木构拱桥|力学智慧|村落公共生活|桥上神龛|戏台|生态廊桥,文化基因|传统廊桥|风雨桥,[传统廊桥风雨桥]木构拱桥力学智慧,廊桥式地铁站|公交站|生态廊桥|野生动物通道|无障碍坡道|生态桥面|种植|弹性系泊|木构拱|力学智慧,交通廊桥|生态桥|动物通道|种植桥面|弹性桥梁,桥梁|交通|生态|桥面|动物|设施,传统|现代|廊桥|风雨桥|生态,重庆洪崖洞,CULTURE_GENE
+2-15-003,文化基因转译,[传统廊桥风雨桥]跨河连接象征意义,"桥上社交空间的现代演绎；跨河连接的象征性设计；休憩观景的复合功能；钢结构演绎木拱；玻璃桥面；智能照明系统",[传统廊桥风雨桥]跨河连接象征意义,跨河连接|象征意义|风水桥|桥名题刻|文化记忆|休憩观景,文化基因|传统廊桥|风雨桥,[传统廊桥风雨桥]跨河连接象征意义,桥上社交空间|跨河连接|象征性设计|休憩观景|钢结构演绎木拱|玻璃桥面|智能照明|风水桥|桥名|题刻,景观桥|象征桥|玻璃桥|社交桥|智能桥,桥梁|桥面|照明|社交|象征|景观,传统|现代|廊桥|风雨桥|跨河,荷兰摩西桥,CULTURE_GENE
+2-16-001,文化基因转译,[传统水街水乡]因水而生依水而居,"滨水商业街区；运河步道系统；水上巴士/游船线路；生态护岸技术；水质净化系统；浮动平台",[传统水街水乡]因水而生依水而居,因水而生|依水而居|水街建筑咬合|生活模式|滨水商业,文化基因|传统水街|水乡,[传统水街水乡]因水而生依水而居,滨水商业街区|运河步道|水上巴士|游船线路|生态护岸|水质净化|浮动平台|因水而生|依水而居,水街|运河|游船|滨水商业|浮动平台|生态护岸,街道|水体|建筑|交通|设施|商业,传统|现代|水街|水乡|滨水,乌镇西栅,CULTURE_GENE
+2-16-002,文化基因转译,[传统水街水乡]码头埠头社交节点,"亲水平台与码头；水幕电影/喷泉广场；水巷尺度的现代控制；水下照明；智能水景控制；水上巴士电动化",[传统水街水乡]码头埠头社交节点,码头埠头|社交节点|舟楫交通|步行交通|水巷尺度,文化基因|传统水街|水乡,[传统水街水乡]码头埠头社交节点,亲水平台|码头|水幕电影|喷泉广场|水巷尺度|水下照明|智能水景|水上巴士|电动化|舟楫|步行,码头|亲水平台|水幕|喷泉|水巷|电动船,水体|平台|码头|照明|交通|设施,传统|现代|水街|水乡|码头,苏州平江路,CULTURE_GENE
+2-16-003,文化基因转译,[传统水街水乡]水系形态决定街道,"桥梁节点的现代设计；水系形态决定街道性格；码头社交空间的复兴；玻璃/钢结构桥梁；亲水平台防腐木；码头智能化",[传统水街水乡]水系形态决定街道,水系形态|街道性格|桥梁节点|水巷尺度|码头社交,文化基因|传统水街|水乡,[传统水街水乡]水系形态决定街道,桥梁节点|现代设计|水系形态|街道性格|码头社交|玻璃桥梁|钢结构桥梁|亲水平台|防腐木|码头智能化,景观桥|水系设计|街道更新|智能码头|亲水桥梁,桥梁|街道|水体|码头|平台|材料,传统|现代|水街|水乡|桥梁,威尼斯,CULTURE_GENE
+2-17-001,文化基因转译,[传统书院私塾]讲学藏书祭祀复合,"社区图书馆/学习中心；书院式酒店/民宿；企业培训中心；现代声学设计；智能照明；空调系统",[传统书院私塾]讲学藏书祭祀复合,讲学藏书祭祀|复合功能|静谧庭院|社区图书馆|书院酒店,文化基因|传统书院|私塾,[传统书院私塾]讲学藏书祭祀复合,社区图书馆|学习中心|书院式酒店|民宿|企业培训中心|现代声学|智能照明|空调|讲学|藏书|祭祀,图书馆|书院|民宿|培训中心|学习空间|安静空间,建筑|教育|住宿|设施|声学|照明,传统|现代|书院|私塾|教育,北京杂书馆,CULTURE_GENE
+2-17-002,文化基因转译,[传统书院私塾]尊师重道空间秩序,"文化讲堂；联合办公空间（安静型）；园林化学习环境；数字阅览；视频会议；智能书架",[传统书院私塾]尊师重道空间秩序,尊师重道|空间秩序|先圣殿|讲堂|斋舍|开放私密平衡,文化基因|传统书院|私塾,[传统书院私塾]尊师重道空间秩序,文化讲堂|联合办公|安静型|园林化学习|数字阅览|视频会议|智能书架|先圣殿|讲堂|斋舍|尊师重道,讲堂|学习空间|园林办公|数字阅读|智能图书,建筑|空间|学习|园林|数字|办公,传统|现代|书院|私塾|秩序,杭州晓书馆,CULTURE_GENE
+2-17-003,文化基因转译,[传统书院私塾]园林化学习环境,"空间序列的现代演绎（入口-中庭-核心）；藏书象征的数字展示；自然书香融合；BIM空间序列优化；自然采光模拟；园林灌溉系统",[传统书院私塾]园林化学习环境,园林化学习|自然书香|藏书楼|空间象征|学习环境,文化基因|传统书院|私塾,[传统书院私塾]园林化学习环境,空间序列|入口|中庭|核心|藏书象征|数字展示|自然书香|BIM|自然采光|园林灌溉|园林化学习,序列空间|园林中庭|藏书展示|自然采光|灌溉景观,建筑|空间|中庭|园林|数字|采光,传统|现代|书院|私塾|园林,岳麓书院,CULTURE_GENE
+2-18-001,文化基因转译,[传统戏台观演]观演互动社区聚集,"社区剧场；露天音乐广场；可移动舞台；现代声学设计；可伸缩座椅；活动舞台机械",[传统戏台观演]观演互动社区聚集,观演互动|社区聚集|公共功能|开放式观演|半开放式观演,文化基因|传统戏台|观演空间,[传统戏台观演]观演互动社区聚集,社区剧场|露天音乐广场|可移动舞台|现代声学|可伸缩座椅|活动舞台机械|观演互动|社区聚集,剧场|广场|舞台|音乐厅|社区剧场|露天表演,建筑|空间|舞台|声学|座椅|设施,传统|现代|戏台|观演|社区,北京古北水镇,CULTURE_GENE
+2-18-002,文化基因转译,[传统戏台观演]临时性搭建灵活性,"黑匣子剧场；沉浸式演出空间；街头表演空间；LED/投影背景；环绕音响；沉浸式音响",[传统戏台观演]临时性搭建灵活性,临时性搭建|灵活性|声学视线|藻井|台基|传统智慧,文化基因|传统戏台|观演空间,[传统戏台观演]临时性搭建灵活性,黑匣子剧场|沉浸式演出|街头表演|LED背景|投影背景|环绕音响|沉浸式音响|临时性搭建|灵活性|藻井|台基,灵活剧场|沉浸空间|街头舞台|数字背景|音响系统,剧场|空间|舞台|音响|LED|沉浸,传统|现代|戏台|观演|临时,乌镇戏剧节,CULTURE_GENE
+2-18-003,文化基因转译,[传统戏台观演]戏台与神庙宗祠绑定,"观演关系的现代演绎（环绕/沉浸/互动）；声学藻井的现代声学设计；临时搭建的灵活性；模块化舞台；快速搭建系统；智能灯光控制",[传统戏台观演]戏台与神庙宗祠绑定,戏台神庙绑定|庙会复合|地方戏曲|文化认同|观演关系,文化基因|传统戏台|观演空间,[传统戏台观演]戏台与神庙宗祠绑定,观演关系|环绕|沉浸|互动|声学藻井|现代声学|模块化舞台|快速搭建|智能灯光|戏台|神庙|宗祠|庙会,现代戏台|沉浸观演|声学设计|模块舞台|智能灯光,建筑|空间|舞台|声学|灯光|模块,传统|现代|戏台|观演|庙会,上海1862时尚艺术中心,CULTURE_GENE
+2-19-001,文化基因转译,[传统驿站客栈]旅途停歇信息交换,"精品民宿；青年旅社；汽车营地；现代卫浴/厨房；智能门锁；WiFi/办公设施",[传统驿站客栈]旅途停歇信息交换,旅途停歇|信息交换|节点功能|简朴温暖|居住体验,文化基因|传统驿站|客栈,[传统驿站客栈]旅途停歇信息交换,精品民宿|青年旅社|汽车营地|现代卫浴|厨房|智能门锁|WiFi|办公设施|旅途停歇|信息交换,民宿|旅馆|营地|青年旅舍|智能住宿|共享居住,住宿|建筑|设施|智能|网络|卫浴,传统|现代|驿站|客栈|旅途,莫干山民宿集群,CULTURE_GENE
+2-19-002,文化基因转译,[传统驿站客栈]人与动物共同空间,"骑行驿站；共享居住空间；数字游民社区；太阳能热水；雨水收集；智能温控",[传统驿站客栈]人与动物共同空间,人与动物共同空间|马厩|驼场|地域饮食|骑行驿站|数字游民,文化基因|传统驿站|客栈,[传统驿站客栈]人与动物共同空间,骑行驿站|共享居住|数字游民社区|太阳能热水|雨水收集|智能温控|马厩|驼场|地域饮食|动物空间,游民社区|共享住宅|生态驿站|骑行站|温控住宿,住宿|社区|能源|水|温控|动物,传统|现代|驿站|客栈|居住,松赞酒店,CULTURE_GENE
+2-19-003,文化基因转译,[传统驿站客栈]驿路网络空间组织,"节点功能的空间组织（停歇-信息-服务）；简朴温暖的现代演绎；地域饮食的当代转化；模块化建筑；预制装配；共享经济平台",[传统驿站客栈]驿路网络空间组织,驿路网络|空间组织|急递普通|等级区分|驿丞管理,文化基因|传统驿站|客栈,[传统驿站客栈]驿路网络空间组织,节点功能|停歇|信息|服务|简朴温暖|地域饮食|当代转化|模块化建筑|预制装配|共享经济|驿路|网络,驿站网络|服务节点|预制住宿|共享平台|旅途服务,建筑|节点|网络|服务|装配|共享,传统|现代|驿站|客栈|网络,日本熊野古道,CULTURE_GENE
+2-20-001,文化基因转译,[传统井台泉眼]水源共享社区聚集,"社区饮水站/直饮水点；喷泉广场；洗手池/洗脚池景观；现代净水技术；循环水系统；地热利用",[传统井台泉眼]水源共享社区聚集,水源共享|社区聚集|公共节点|日常生活|仪式感|井台,文化基因|传统井台|泉眼,[传统井台泉眼]水源共享社区聚集,社区饮水站|直饮水点|喷泉广场|洗手池|洗脚池|现代净水|循环水|地热利用|水源共享|社区聚集,饮水点|水景广场|净水设施|温泉景观|社区水源,水体|设施|广场|社区|净水|地热,传统|现代|井台|泉眼|水源,济南泉城广场,CULTURE_GENE
+2-20-002,文化基因转译,[传统井台泉眼]洗衣取水社交功能,"温泉浴场；雨水收集展示装置；公共水景节点；智能水表；节水器具；水质监测",[传统井台泉眼]洗衣取水社交功能,洗衣取水|gossip社交|地下水敬畏|祭祀|温泉浴场,文化基因|传统井台|泉眼,[传统井台泉眼]洗衣取水社交功能,温泉浴场|雨水收集展示|公共水景|智能水表|节水器具|水质监测|洗衣|取水|社交|地下水|祭祀,温泉|浴场|雨水展示|水景|节水|水质,水体|设施|温泉|监测|社交|祭祀,传统|现代|井台|泉眼|社交,日本温泉街,CULTURE_GENE
+2-20-003,文化基因转译,[传统井台泉眼]井栏围合与坐息,"围合坐息的现代演绎；社交功能的延续（社区公告/信息栏）；水祭祀的文化展示；不锈钢/石材井栏；LED水下照明；互动喷泉",[传统井台泉眼]井栏围合与坐息,井栏围合|坐息|井台铺地|防滑排水|井亭遮蔽|标识,文化基因|传统井台|泉眼,[传统井台泉眼]井栏围合与坐息,围合坐息|社区公告|信息栏|水祭祀|文化展示|不锈钢井栏|石材井栏|LED水下照明|互动喷泉|井栏|井亭,井台景观|水景坐息|互动水景|文化井栏|社区水景,景观|水体|设施|照明|材料|社区,传统|现代|井台|泉眼|社交,新加坡樟宜机场,CULTURE_GENE
+2-21-001,文化基因转译,[传统晒台露台]垂直农业日常晾晒,"屋顶农场/菜园；空中花园；共享露台；轻质种植土；自动灌溉；防水/保温技术",[传统晒台露台]垂直农业日常晾晒,垂直农业|日常晾晒|生活空间|公私过渡|屋顶农场,文化基因|传统晒台|露台,[传统晒台露台]垂直农业日常晾晒,屋顶农场|菜园|空中花园|共享露台|轻质种植土|自动灌溉|防水|保温|垂直农业|日常晾晒,屋顶农业|空中菜园|共享平台|种植屋面|自动浇灌,屋顶|农业|花园|种植|灌溉|防水,传统|现代|晒台|露台|农业,Brooklyn Grange屋顶农场,CULTURE_GENE
+2-21-002,文化基因转译,[传统晒台露台]阳光通风邻里互视,"太阳能板安装平台；屋顶运动场地；观景平台；光伏一体化；安全护栏；智能遮阳",[传统晒台露台]阳光通风邻里互视,阳光通风|邻里互视|社交距离|季节性使用|晒秋晒夏,文化基因|传统晒台|露台,[传统晒台露台]阳光通风邻里互视,太阳能板|屋顶运动|观景平台|光伏一体化|安全护栏|智能遮阳|阳光|通风|邻里互视|晒秋|晒夏,光伏屋顶|运动平台|观景露台|智能遮阳|安全围栏,屋顶|光伏|运动|平台|遮阳|护栏,传统|现代|晒台|露台|邻里,新加坡皮克林宾乐雅酒店,CULTURE_GENE
+2-21-003,文化基因转译,[传统晒台露台]围栏高度功能衔接,"围栏高度的现代安全标准；功能衔接（厨房/楼梯/客厅）；季节性使用的灵活设计；预制种植模块；排水系统；防风固定",[传统晒台露台]围栏高度功能衔接,围栏高度控制|功能衔接|楼梯厨房|夜间纳凉|扩展使用,文化基因|传统晒台|露台,[传统晒台露台]围栏高度功能衔接,围栏高度|现代安全标准|功能衔接|厨房|楼梯|客厅|季节性使用|灵活设计|预制种植模块|排水系统|防风固定,安全围栏|功能阳台|种植模块|排水设计|防风阳台,露台|围栏|种植|排水|功能|安全,传统|现代|晒台|露台|功能,米兰垂直森林,CULTURE_GENE
+2-22-001,文化基因转译,[传统祠堂宗祠]祖先崇拜家族凝聚,"社区中心/礼堂；文化展示馆；婚礼/宴会厅；现代结构（钢/混凝土）+传统空间比例；自然采光（天窗）；空调/声学",[传统祠堂宗祠]祖先崇拜家族凝聚,祖先崇拜|家族凝聚|精神空间|庄严轴线|序列|社区中心,文化基因|传统祠堂|宗祠,[传统祠堂宗祠]祖先崇拜家族凝聚,社区中心|礼堂|文化展示馆|婚礼厅|宴会厅|钢结构|混凝土|传统空间比例|自然采光|天窗|空调|声学|祖先崇拜|家族凝聚,礼堂|社区中心|文化空间|婚礼空间|宗族空间|现代结构,建筑|空间|结构|采光|声学|社区,传统|现代|祠堂|宗祠|家族,广州陈家祠,CULTURE_GENE
+2-22-002,文化基因转译,[传统祠堂宗祠]仪式空间容器,"非遗传习所；家族档案馆；冥想/静思空间；数字展示；智能照明；多媒体解说",[传统祠堂宗祠]仪式空间容器,仪式空间|祭坛|享堂|寝堂|序列|社区议事|节庆公共,文化基因|传统祠堂|宗祠,[传统祠堂宗祠]仪式空间容器,非遗传习所|家族档案馆|冥想空间|静思空间|数字展示|智能照明|多媒体解说|仪式|祭坛|享堂|寝堂,非遗空间|档案展示|冥想室|静思室|数字宗祠,建筑|空间|展示|照明|数字|仪式,传统|现代|祠堂|宗祠|仪式,徽州祠堂民宿,CULTURE_GENE
+2-22-003,文化基因转译,[传统祠堂宗祠]牌位族谱戏台广场,"轴线序列的现代简化；仪式空间的灵活转换；公共功能的注入（讲座/展览/社区活动）；BIM空间优化；防火系统；无障碍设计",[传统祠堂宗祠]牌位族谱戏台广场,牌位陈列|族谱收藏|密室|戏台|看楼|观演空间|祠堂广场,文化基因|传统祠堂|宗祠,[传统祠堂宗祠]牌位族谱戏台广场,轴线序列|现代简化|仪式空间|灵活转换|公共功能|讲座|展览|社区活动|BIM|防火系统|无障碍|牌位|族谱|戏台|广场,宗祠广场|戏台空间|族谱展示|仪式大厅|公共祠堂,建筑|空间|广场|戏台|展示|功能,传统|现代|祠堂|宗祠|公共,日本神社,CULTURE_GENE
+2-23-001,文化基因转译,[传统碉楼土楼防御]防御居住复合,"安全社区/gated community；瞭望塔/观景塔；地下掩体/人防工程；现代安防技术（监控/门禁）；钢筋混凝土结构；防爆玻璃",[传统碉楼土楼防御]防御居住复合,防御居住复合|厚墙小窗|封闭性|瞭望射击|安全社区,文化基因|传统碉楼|土楼防御,[传统碉楼土楼防御]防御居住复合,安全社区|gated community|瞭望塔|观景塔|地下掩体|人防工程|现代安防|监控|门禁|钢筋混凝土|防爆玻璃|防御|居住,安全社区|封闭社区|瞭望塔|防爆建筑|防御住宅,建筑|社区|安全|防御|结构|监控,传统|现代|碉楼|土楼|防御,开平碉楼,CULTURE_GENE
+2-23-002,文化基因转译,[传统碉楼土楼防御]家族共同体向心性,"社区监控中心；应急避难场所；多层防御体系；应急供电/供水；通信系统；智能避难引导",[传统碉楼土楼防御]家族共同体向心性,家族共同体|向心性|多层防御|外围内院核心|社区监控,文化基因|传统碉楼|土楼防御,[传统碉楼土楼防御]家族共同体向心性,社区监控中心|应急避难场所|多层防御体系|应急供电|应急供水|通信系统|智能避难|家族共同体|向心性,监控中心|避难所|应急设施|安全社区|防御层级,社区|安全|设施|应急|通信|避难,传统|现代|碉楼|土楼|防御,福建土楼,CULTURE_GENE
+2-23-003,文化基因转译,[传统碉楼土楼防御]射击孔瞭望窗分布,"射击孔/瞭望窗的现代安防演绎；储备空间的现代应急物资；避难组织的社区机制；防弹玻璃；智能监控；应急物资储备系统",[传统碉楼土楼防御]射击孔瞭望窗分布,射击孔|瞭望窗|分布|生活物资储备|紧急避难|组织机制,文化基因|传统碉楼|土楼防御,[传统碉楼土楼防御]射击孔瞭望窗分布,射击孔|瞭望窗|现代安防|储备空间|应急物资|避难组织|社区机制|防弹玻璃|智能监控|应急物资储备|分布,安防窗|监控点|应急储备|防弹设施|安全窗,建筑|安全|防御|物资|监控|储备,传统|现代|碉楼|土楼|防御,以色列基布兹,CULTURE_GENE
+3-01-001,智慧创新策略,[数字孪生]全息动态映射,"城市运营指挥中心；CIM可视化展厅；决策模拟沙盘；全息投影会议室；数据驾驶舱；城市体征监测站；物理城市在虚拟空间的全息动态映射；CIM平台实时同步多源数据；模拟推演支撑科学决策；从被动响应到主动预警",[数字孪生]全息动态映射,数字孪生城市|虚拟城市映射|CIM平台|全息映射|数字底座,智慧策略|数字孪生|数字治理,[数字孪生]全息动态映射,城市运营指挥中心|CIM可视化展厅|决策模拟沙盘|全息投影会议室|数据驾驶舱|城市体征监测站|CIM|BIM|GIS|物联网|5G|6G|云计算|边缘计算|AI预测算法|全息投影,指挥中心|数字展厅|模拟沙盘|全息会议|数据驾驶舱|数字镜像,设施|建筑|空间|系统|平台|技术,智慧|数字|虚拟|实时|数据|决策,杭州城市大脑|雄安新区|新加坡Virtual Singapore,SMART_INNO
+3-01-002,智慧创新策略,[数字孪生]体征实时监测,"智慧水务调度中心；气象灾害预警平台；基础设施健康监测走廊；地下管网数字镜像展示廊道；城市运行体征的实时监测与诊断；洪涝/故障/事件的主动式精准化治理；多部门协同的扁平化指挥",[数字孪生]体征实时监测,城市体征监测|实时诊断|主动治理|精准化治理|多部门协同,智慧策略|数字孪生|数字治理,[数字孪生]体征实时监测,智慧水务调度中心|气象灾害预警|基础设施健康监测|地下管网数字镜像|实时监测|诊断|洪涝治理|故障治理|事件治理|精准化|扁平化指挥|多部门协同,水务中心|预警平台|监测走廊|管网镜像|体征监测,设施|系统|平台|监测|治理|指挥,智慧|数字|监测|预警|治理|协同,深圳智慧水务|北京冬奥场馆|荷兰鹿特丹水广场,SMART_INNO
+3-02-001,智慧创新策略,[设施智能]传感计算嵌入城市,"交互式广场地面；智能建筑立面；感应式街道家具；沉浸式数字艺术装置；智慧路灯矩阵；可编程铺装系统；传感、计算、显示、互联能力嵌入城市要素；环境感知-行为响应-信息反馈的闭环；静态空间向智能生命体的进化",[设施智能]传感计算嵌入城市,智能设施|传感嵌入|交互式地面|智能立面|可编程铺装|智慧路灯,智慧策略|设施智能|交互体验,[设施智能]传感计算嵌入城市,交互式广场地面|智能建筑立面|感应式街道家具|沉浸式数字艺术装置|智慧路灯矩阵|可编程铺装系统|传感|计算|显示|互联|环境感知|行为响应|信息反馈|智能生命体,互动地面|智能表皮|感应家具|数字装置|智慧灯杆|动态铺装,设施|建筑|街道|家具|灯光|铺装,智慧|智能|交互|传感|数字|沉浸,北京中关村智造大街|上海外滩|TeamLab|迪拜未来博物馆,SMART_INNO
+3-02-002,智慧创新策略,[设施智能]人本即时反馈,"声光互动喷泉；体感游戏装置；AR导航标识系统；智能座椅（充电/信息/温控）；空气品质可视化塔；人本尺度的即时反馈与参与；游戏化、艺术化的信息传达；公共空间的社交媒介化",[设施智能]人本即时反馈,人本反馈|即时参与|游戏化传达|社交媒介化|声光互动|体感游戏,智慧策略|设施智能|交互体验,[设施智能]人本即时反馈,声光互动喷泉|体感游戏装置|AR导航标识|智能座椅|充电|信息|温控|空气品质可视化塔|即时反馈|参与|游戏化|艺术化|信息传达|社交媒介化,互动喷泉|体感装置|AR标识|智慧座椅|空气质量塔,设施|装置|座椅|喷泉|导航|空气,智慧|智能|交互|人本|反馈|游戏,纽约时代广场|哥本哈根气候街区|首尔数字媒体城,SMART_INNO
+3-03-001,智慧创新策略,[智慧交通]自动驾驶共享出行,"共享街道（Shared Street）；自动驾驶专用车道；落客区/上客港湾；自行车高速公路；街头花园与露天咖啡；移动即服务（MaaS）枢纽；自动驾驶、共享出行、智慧物流对道路空间分配的颠覆；路内停车需求的结构性消解；交通效率提升释放土地价值",[智慧交通]自动驾驶共享出行,共享街道|自动驾驶车道|落客区|上客港湾|自行车高速|MaaS枢纽,智慧策略|智慧交通|共享出行,[智慧交通]自动驾驶共享出行,共享街道|自动驾驶专用车道|落客区|上客港湾|自行车高速公路|街头花园|露天咖啡|MaaS枢纽|移动即服务|自动驾驶|共享出行|智慧物流|路内停车消解|交通效率|土地价值,无人车道|共享路权|落客港湾|骑行高速|出行枢纽,街道|道路|车道|枢纽|花园|设施,智慧|交通|自动驾驶|共享|出行|物流,巴塞罗那超级街区|荷兰埃因霍温|新加坡grab|杭州云栖小镇,SMART_INNO
+3-03-002,智慧创新策略,[智慧交通]人车关系重构,"地下物流隧道；空中配送走廊；夜间货运专用道；多模式换乘中心；停车楼改造为社区中心；人车关系的重新协商；步行与骑行优先的街道等级；物流与客运的时空分离",[智慧交通]人车关系重构,地下物流|空中配送|夜间货运|多模式换乘|停车楼改造|人车重构,智慧策略|智慧交通|共享出行,[智慧交通]人车关系重构,地下物流隧道|空中配送走廊|夜间货运专用道|多模式换乘中心|停车楼改造|社区中心|人车关系|重新协商|步行优先|骑行优先|街道等级|物流客运|时空分离,物流隧道|配送走廊|货运专用道|换乘中心|停车楼改造,隧道|走廊|道路|中心|停车|社区,智慧|交通|物流|人车|换乘|停车,京东亚洲一号|瑞士地下物流CST|亚马逊Prime Air|深圳华强北,SMART_INNO
+3-04-001,智慧创新策略,[智慧能源]BIPV与微电网,"光伏幕墙建筑；光伏遮阳构件；微风发电景观塔；区域能源站；智慧电网调度中心；建筑能耗展示屏；建筑集成光伏（BIPV）与建筑一体化设计；区域微电网与智慧电网的实时调配；能源生产与消费的分布式平衡",[智慧能源]BIPV与微电网,BIPV|光伏幕墙|光伏遮阳|微风发电|区域能源站|智慧电网,智慧策略|智慧能源|能源循环,[智慧能源]BIPV与微电网,光伏幕墙建筑|光伏遮阳构件|微风发电景观塔|区域能源站|智慧电网调度中心|建筑能耗展示屏|BIPV|建筑一体化光伏|区域微电网|智慧电网|实时调配|分布式平衡,太阳能建筑|光伏建筑|发电塔|能源中心|电网调度,建筑|光伏|能源|电网|塔|设施,智慧|能源|光伏|电网|微电网|分布式,德国弗莱堡太阳能城|苹果飞船总部|深圳国际低碳城|丹麦森讷堡,SMART_INNO
+3-04-002,智慧创新策略,[智慧能源]废弃物循环管理,"智能垃圾分类投放站；地下真空垃圾收集系统；厨余垃圾就地处理站；雨水收集与中水回用展示；材料银行（建材回收再利用）；废弃物智能分类与回收系统的空间嵌入；物质循环流的闭环管理；资源消耗的可视化与行为引导",[智慧能源]废弃物循环管理,智能垃圾分类|真空垃圾收集|厨余处理|材料银行|废弃物循环|闭环管理,智慧策略|智慧能源|能源循环,[智慧能源]废弃物循环管理,智能垃圾分类投放站|地下真空垃圾收集|厨余垃圾就地处理|雨水收集|中水回用展示|材料银行|建材回收|废弃物智能分类|回收系统|空间嵌入|物质循环|闭环管理|资源消耗|可视化|行为引导,智能垃圾站|真空管道|厨余处理站|材料回收|循环展示,设施|垃圾|回收|雨水|中水|材料,智慧|能源|废弃物|循环|分类|回收,瑞典哈马碧生态城|日本上胜町|上海张江科学城|荷兰ReGen Village,SMART_INNO`;
+
+    const APP = {
+      currentUser: null,
+      currentRole: 'student',
+      currentPage: 'login',
+      isGuest: false,
+      practiceState: null,
+      examState: null,
+      pkState: null,
+      historyTab: 'practice',
+      favTab: 'fav',
+      rankType: 'count',
+      currentStudentDetail: null,
+      csvPreviewData: [],
+      practiceSelectedTheme: null,
+      
+      data: {
+        users: [
+          {account: 'student1', password: '123456', role: 'student', name: '张同学', class: '规划2021'},
+          {account: 'teacher1', password: '123456', role: 'teacher', name: '王老师', class: ''}
+        ],
+        entries: [],
+        exams: [
+          {id: 1, name: '期中测试', count: 5, time: 10, questions: [0,1,2,0,1], status: 'active', createdAt: '2024-01-15'}
+        ],
+        practiceRecords: [],
+        examRecords: [],
+        favorites: [],
+        wrongQuestions: [],
+        pkRecords: [],
+        authCodes: [{code: '621728140', createdBy: 'system', createdAt: '2024-01-01', used: false}]
+      },
+
+      parseDefaultCSV() {
+        const csv = DEFAULT_CSV.replace(/^\uFEFF/, '').trim();
+        const rows = [];
+        let current = '';
+        let inQuotes = false;
+        for (let i = 0; i < csv.length; i++) {
+          const char = csv[i];
+          const next = csv[i+1];
+          if (char === '"') {
+            if (inQuotes && next === '"') {
+              current += '"';
+              i++;
+            } else {
+              inQuotes = !inQuotes;
+            }
+          } else if ((char === '\n' || char === '\r') && !inQuotes) {
+            if (current.trim()) rows.push(current);
+            current = '';
+            if (char === '\r' && next === '\n') i++;
+          } else {
+            current += char;
+          }
+        }
+        if (current.trim()) rows.push(current);
+
+        const result = [];
+        for (let i = 1; i < rows.length; i++) {
+          const row = rows[i];
+          const cols = [];
+          let col = '';
+          let inQ = false;
+          for (let j = 0; j < row.length; j++) {
+            const char = row[j];
+            const next = row[j+1];
+            if (char === '"') {
+              if (inQ && next === '"') {
+                col += '"';
+                j++;
+              } else {
+                inQ = !inQ;
+              }
+            } else if (char === ',' && !inQ) {
+              cols.push(col.trim());
+              col = '';
+            } else {
+              col += char;
+            }
+          }
+          cols.push(col.trim());
+          if (cols.length >= 14) {
+            result.push({
+              id: cols[0],
+              theme: cols[1],
+              strategy: cols[2],
+              source: 'system',
+              r_q: cols[3].replace(/^"|"$/g, '').replace(/""/g, '"'),
+              r_a: cols[4],
+              r_syn: cols[5].replace(/\|/g, ','),
+              r_hyp: cols[6].replace(/\|/g, ','),
+              t_q: cols[7].replace(/^"|"$/g, '').replace(/""/g, '"'),
+              t_core: cols[8].replace(/\|/g, ','),
+              t_syn: cols[9].replace(/\|/g, ','),
+              t_hyp: cols[10].replace(/\|/g, ','),
+              t_rel: cols[11].replace(/\|/g, ','),
+              case: cols[12].replace(/^"|"$/g, '').replace(/""/g, '"'),
+              pool: cols[13]
+            });
+          }
+        }
+        return result;
+      },
+
+      init() {
+        const saved = localStorage.getItem('concept_training_data');
+        if (saved) {
+          try { 
+            const parsed = JSON.parse(saved); 
+            this.data = {...this.data, ...parsed};
+          } catch(e) {}
+        }
+        
+        // 词条库彻底焊死：每次初始化强制覆盖系统词条，仅保留扩展词条
+        const defaults = this.parseDefaultCSV();
+        const defaultIds = new Set(defaults.map(e => e.id));
+        const extendedEntries = (this.data.entries || []).filter(e => e.source === 'extended' && !defaultIds.has(e.id));
+        this.data.entries = [...defaults, ...extendedEntries];
+        this.saveData();
+
+        const session = localStorage.getItem('concept_training_session');
+        if (session) {
+          try {
+            const s = JSON.parse(session);
+            if (s.user && !s.user.account.startsWith('guest')) {
+              this.currentUser = s.user;
+              this.currentRole = s.role;
+              this.navigate(s.role === 'teacher' ? 'teacher-home' : 'student-home');
+              this.renderRecentAccounts();
+              return;
+            }
+          } catch(e) {}
+        }
+
+        this.renderRecentAccounts();
+        this.navigate('login');
+      },
+
+      saveData() {
+        if (this.isGuest) return;
+        localStorage.setItem('concept_training_data', JSON.stringify(this.data));
+      },
+      saveSession() {
+        if (this.isGuest) return;
+        localStorage.setItem('concept_training_session', JSON.stringify({user: this.currentUser, role: this.currentRole}));
+      },
+
+      renderRecentAccounts() {
+        const area = document.getElementById('recent-accounts-area');
+        const container = document.getElementById('recent-accounts');
+        const raw = localStorage.getItem('last_accounts');
+        if (!raw) { area.classList.add('hidden'); return; }
+        try {
+          const list = JSON.parse(raw);
+          if (!list.length) { area.classList.add('hidden'); return; }
+          area.classList.remove('hidden');
+          container.innerHTML = list.slice(-3).map(item => `
+            <button type="button" onclick="APP.fillAccount('${item.account}', '${item.role}')" 
+              class="px-3 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-xs text-gray-600 hover:bg-gray-100 transition">
+              <i class="fa-solid fa-user mr-1"></i>${item.account} <span class="text-gray-400">(${item.role==='teacher'?'教师':'学生'})</span>
+            </button>
+          `).join('');
+        } catch(e) { area.classList.add('hidden'); }
+      },
+      fillAccount(account, role) {
+        document.getElementById('login-account').value = account;
+        document.getElementById('login-password').value = '';
+        this.setRole(role);
+      },
+
+      navigate(page) {
+        document.querySelectorAll('.page').forEach(p => {
+          p.classList.remove('active');
+          p.style.display = 'none';
+        });
+        const target = document.getElementById('page-' + page);
+        if (target) {
+          target.classList.add('active');
+          if (page === 'login' || page === 'register' || page === 'forgot-password') target.style.display = 'flex';
+          else target.style.display = 'block';
+          this.currentPage = page;
+        }
+        const sidebar = document.getElementById('desktop-sidebar');
+        const wrapper = document.getElementById('app-wrapper');
+        if (page === 'login' || page === 'register' || page === 'forgot-password') {
+          sidebar.classList.add('hidden');
+          wrapper.classList.remove('lg:ml-64');
+        } else {
+          sidebar.classList.remove('hidden');
+          wrapper.classList.add('lg:ml-64');
+          this.updateSidebar();
+        }
+        if (page === 'student-home') this.renderStudentHome();
+        if (page === 'practice-select') {
+          this.practiceSelectedTheme = null;
+          const themeSel = document.getElementById('practice-theme-selection');
+          const typeSel = document.getElementById('practice-type-selection');
+          if (themeSel && typeSel) {
+            themeSel.classList.remove('hidden');
+            typeSel.classList.add('hidden');
+          }
+          this.renderPracticeThemes();
+        }
+        if (page === 'exam-list') this.renderExamList();
+        if (page === 'history') this.renderHistory();
+        if (page === 'favorites') this.renderFavorites();
+        if (page === 'ranking') this.renderRanking();
+        if (page === 'profile') this.renderProfile();
+        if (page === 'teacher-home') this.renderTeacherHome();
+        if (page === 'entry-list') this.renderEntryList();
+        if (page === 'exam-manage') this.renderExamManage();
+        if (page === 'student-list') this.renderStudentList();
+        if (page === 'growth-chart') this.drawGrowthChart();
+        if (page === 'exam-create') this.renderExamCreate();
+        if (page === 'student-detail') this.renderStudentDetail();
+        if (page === 'pk-lobby') { /* PK大厅无需额外渲染 */ }
+        if (page === 'auth-code') this.renderAuthCodePage();
+        window.scrollTo(0, 0);
+      },
+
+      updateSidebar() {
+        if (!this.currentUser) return;
+        document.getElementById('sidebar-role-text').textContent = this.currentRole === 'teacher' ? '教师端' : (this.isGuest ? '游客' : '学生端');
+        const nav = document.getElementById('sidebar-nav');
+        if (this.currentRole === 'student') {
+          nav.innerHTML = `
+            <a onclick="APP.navigate('student-home')" class="flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg cursor-pointer transition ${this.currentPage === 'student-home' ? 'bg-teal-50 text-teal-700' : 'text-gray-700 hover:bg-gray-50'}"><i class="fa-solid fa-house w-5 text-center"></i> 首页</a>
+            <a onclick="APP.navigate('practice-select')" class="flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-lg cursor-pointer transition"><i class="fa-solid fa-book-open w-5 text-center"></i> 练习模块</a>
+            ${this.isGuest ? '' : `<a onclick="APP.navigate('exam-list')" class="flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-lg cursor-pointer transition"><i class="fa-solid fa-file-pen w-5 text-center"></i> 考试模块</a>`}
+            <a onclick="APP.navigate('history')" class="flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-lg cursor-pointer transition"><i class="fa-solid fa-clock-rotate-left w-5 text-center"></i> 历史记录</a>
+            <a onclick="APP.navigate('favorites')" class="flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-lg cursor-pointer transition"><i class="fa-solid fa-star w-5 text-center"></i> 收藏与错题</a>
+            <a onclick="APP.navigate('feedback')" class="flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-lg cursor-pointer transition"><i class="fa-solid fa-comment-dots w-5 text-center"></i> 反馈建议</a>
+          `;
+        } else {
+          nav.innerHTML = `
+            <a onclick="APP.navigate('teacher-home')" class="flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg cursor-pointer transition ${this.currentPage === 'teacher-home' ? 'bg-indigo-50 text-indigo-700' : 'text-gray-700 hover:bg-gray-50'}"><i class="fa-solid fa-house w-5 text-center"></i> 工作台</a>
+            <a onclick="APP.navigate('entry-list')" class="flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-lg cursor-pointer transition"><i class="fa-solid fa-database w-5 text-center"></i> 词条库</a>
+            <a onclick="APP.navigate('exam-manage')" class="flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-lg cursor-pointer transition"><i class="fa-solid fa-file-pen w-5 text-center"></i> 考试管理</a>
+            <a onclick="APP.navigate('student-list')" class="flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-lg cursor-pointer transition"><i class="fa-solid fa-chart-pie w-5 text-center"></i> 学生数据</a>
+            <a onclick="APP.navigate('auth-code')" class="flex items-center gap-3 px-3 py-2.5 text-sm font-medium ${this.currentPage === 'auth-code' ? 'bg-orange-50 text-orange-700' : 'text-gray-700 hover:bg-gray-50'} rounded-lg cursor-pointer transition"><i class="fa-solid fa-key w-5 text-center"></i> 授权码</a>
+            <a onclick="APP.navigate('feedback')" class="flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-lg cursor-pointer transition"><i class="fa-solid fa-comment-dots w-5 text-center"></i> 反馈建议</a>
+          `;
+        }
+      },
+
+      setRole(role) {
+        this.currentRole = role;
+        document.getElementById('role-student').className = role === 'student' ? 'flex-1 py-2.5 text-sm rounded-md bg-white shadow-sm text-teal-700 font-medium transition' : 'flex-1 py-2.5 text-sm rounded-md text-gray-500 font-medium transition';
+        document.getElementById('role-teacher').className = role === 'teacher' ? 'flex-1 py-2.5 text-sm rounded-md bg-white shadow-sm text-teal-700 font-medium transition' : 'flex-1 py-2.5 text-sm rounded-md text-gray-500 font-medium transition';
+        
+        // 教师端暂时全部开放：无授权码验证
+      },
+
+      login() {
+        const account = document.getElementById('login-account').value.trim();
+        const password = document.getElementById('login-password').value.trim();
+        if (!account || !password) { alert('请输入账号和密码'); return; }
+
+        if (this.currentRole === 'teacher') {
+          // 教师端暂时全部开放：无需授权码验证
+          let user = this.data.users.find(u => u.account === account && u.role === 'teacher');
+          if (!user) {
+            // 账号不存在则自动创建新教师账号
+            user = {account, password, role: 'teacher', name: account + '老师', class: ''};
+            this.data.users.push(user);
+            this.saveData();
+            alert('新教师账号已创建，请牢记您的账号和密码');
+          } else {
+            if (user.password !== password) { alert('密码错误'); return; }
+          }
+          this.currentUser = user;
+          this.isGuest = false;
+          this.saveSession();
+          this.saveData();
+          let last = [];
+          try { last = JSON.parse(localStorage.getItem('last_accounts') || '[]'); } catch(e) {}
+          last = last.filter(l => l.account !== account);
+          last.push({account, role: user.role, time: Date.now()});
+          localStorage.setItem('last_accounts', JSON.stringify(last.slice(-5)));
+          this.navigate('teacher-home');
+          return;
+        }
+
+        const user = this.data.users.find(u => u.account === account && u.password === password);
+        if (!user) { alert('账号或密码错误'); return; }
+        if (user.role !== this.currentRole) { alert(`该账号是${user.role === 'teacher' ? '教师' : '学生'}账号，请切换角色`); return; }
+        this.currentUser = user;
+        this.isGuest = false;
+        this.saveSession();
+        let last = [];
+        try { last = JSON.parse(localStorage.getItem('last_accounts') || '[]'); } catch(e) {}
+        last = last.filter(l => l.account !== account);
+        last.push({account, role: user.role, time: Date.now()});
+        localStorage.setItem('last_accounts', JSON.stringify(last.slice(-5)));
+        this.navigate(user.role === 'teacher' ? 'teacher-home' : 'student-home');
+      },
+
+      guestLogin() {
+        this.currentUser = {account: 'guest_' + Date.now(), name: '游客', role: 'student', class: ''};
+        this.currentRole = 'student';
+        this.isGuest = true;
+        alert('游客模式：练习和PK可用，数据不会保存');
+        this.navigate('student-home');
+      },
+
+      setRegRole(role) {
+        document.getElementById('reg-role').value = role;
+        document.getElementById('reg-role-student').className = role === 'student' ? 'flex-1 py-2 text-sm rounded-md bg-white shadow-sm text-teal-700 font-medium transition' : 'flex-1 py-2 text-sm rounded-md text-gray-500 font-medium transition';
+        document.getElementById('reg-role-teacher').className = role === 'teacher' ? 'flex-1 py-2 text-sm rounded-md bg-white shadow-sm text-teal-700 font-medium transition' : 'flex-1 py-2 text-sm rounded-md text-gray-500 font-medium transition';
+        // 教师端暂时全部开放：不需要授权码输入框
+      },
+
+      register() {
+        const account = document.getElementById('reg-account').value.trim();
+        const password = document.getElementById('reg-password').value.trim();
+        const password2 = document.getElementById('reg-password2').value.trim();
+        const role = document.getElementById('reg-role').value || 'student';
+        if (!account || !password) { alert('请填写完整信息'); return; }
+        if (password !== password2) { alert('两次密码不一致'); return; }
+        if (this.data.users.find(u => u.account === account)) { alert('该账号已存在'); return; }
+        if (role === 'teacher') {
+          // 教师端暂时全部开放：注册不需要授权码
+          this.data.users.push({account, password, role: 'teacher', name: account + '老师', class: ''});
+          this.saveData();
+          alert('教师注册成功，请登录');
+          this.goToLogin();
+          return;
+        }
+        this.data.users.push({account, password, role, name: '新同学', class: ''});
+        this.saveData();
+        alert('注册成功，请登录');
+        this.goToLogin();
+      },
+
+      resetPassword() {
+        const account = document.getElementById('forgot-account').value.trim();
+        if (!account) { alert('请输入账号'); return; }
+        const user = this.data.users.find(u => u.account === account);
+        if (!user) { alert('该账号不存在'); return; }
+        user.password = '123456';
+        this.saveData();
+        alert('密码已重置为：123456，请返回登录');
+        this.goToLogin();
+      },
+
+      logout() {
+        this.currentUser = null;
+        this.isGuest = false;
+        localStorage.removeItem('concept_training_session');
+        this.navigate('login');
+        this.renderRecentAccounts();
+      },
+      goToRegister() { this.navigate('register'); },
+      goToLogin() { this.navigate('login'); this.renderRecentAccounts(); },
+      goToForgot() { this.navigate('forgot-password'); },
+
+      renderStudentHome() {
+        if (!this.currentUser) return;
+        document.getElementById('student-name').textContent = this.currentUser.name || '同学';
+        const records = this.data.practiceRecords.filter(r => r.account === this.currentUser.account);
+        document.getElementById('stat-practice').textContent = records.length;
+        const total = records.reduce((sum, r) => sum + (parseFloat(r.totalScore) || 0), 0);
+        const avg = records.length > 0 ? Math.round((total / records.length / 10) * 100) : 0;
+        document.getElementById('stat-accuracy').textContent = avg + '%';
+      },
+
+      getThemeName(code) {
+        // 根据一级编码提取主题单元名称：取该编码下出现次数最多的主题
+        const codeEntries = this.data.entries.filter(e => e.id.split('-')[0] === code);
+        if (codeEntries.length === 0) return `主题单元 ${code}`;
+        const themeCount = {};
+        codeEntries.forEach(e => { themeCount[e.theme] = (themeCount[e.theme] || 0) + 1; });
+        const sorted = Object.entries(themeCount).sort((a, b) => b[1] - a[1]);
+        return sorted[0][0]; // 每个一级编码对应一个单元，取最常用主题名
+      },
+
+      renderPracticeThemes() {
+        const container = document.getElementById('practice-theme-grid');
+        const groups = {};
+        this.data.entries.forEach(e => {
+          const code = e.id.split('-')[0];
+          if (!groups[code]) {
+            groups[code] = {code, name: this.getThemeName(code), count: 0, themes: new Set()};
+          }
+          groups[code].count++;
+          groups[code].themes.add(e.theme);
+        });
+
+        container.innerHTML = Object.values(groups).map(g => `
+          <div class="card p-6 cursor-pointer hover:border-teal-200" onclick="APP.selectPracticeTheme('${g.code}')">
+            <div class="flex items-center gap-4">
+              <div class="w-14 h-14 bg-teal-50 rounded-xl flex items-center justify-center text-teal-600 text-xl font-bold">${g.code}</div>
+              <div class="flex-1">
+                <h3 class="font-bold text-gray-800 text-lg">${g.name}</h3>
+                <p class="text-sm text-gray-500 mt-1">${g.count} 道词条 · ${Array.from(g.themes).slice(0,3).join('、')}${g.themes.size>3?'等':''}</p>
+              </div>
+              <i class="fa-solid fa-chevron-right text-gray-300"></i>
+            </div>
+          </div>
+        `).join('');
+      },
+
+      selectPracticeTheme(code) {
+        this.practiceSelectedTheme = code;
+        document.getElementById('practice-theme-selection').classList.add('hidden');
+        document.getElementById('practice-type-selection').classList.remove('hidden');
+        document.getElementById('selected-theme-name').textContent = this.getThemeName(code);
+      },
+
+      backToThemeSelection() {
+        this.practiceSelectedTheme = null;
+        document.getElementById('practice-type-selection').classList.add('hidden');
+        document.getElementById('practice-theme-selection').classList.remove('hidden');
+      },
+
+      startPractice(type) {
+        const themeCode = this.practiceSelectedTheme;
+        let pool = this.data.entries;
+        if (themeCode) {
+          pool = this.data.entries.filter(e => e.id.split('-')[0] === themeCode);
+        }
+        if (pool.length === 0) { alert('该主题下暂无题目'); return; }
+
+        const count = Math.min(10, pool.length);
+        const indices = [];
+        while (indices.length < count) {
+          const idx = Math.floor(Math.random() * pool.length);
+          if (!indices.includes(idx)) indices.push(idx);
+        }
+        const questions = indices.map(idx => ({...pool[idx]}));
+
+        this.practiceState = {
+          type,
+          questions,
+          current: 0,
+          answers: new Array(questions.length).fill(''),
+          scores: new Array(questions.length).fill(null),
+          status: new Array(questions.length).fill('pending'),
+          skipCount: new Array(questions.length).fill(0),
+          hintsUsed: 0,
+          startTime: Date.now(),
+          timer: null
+        };
+        this.navigate('practice-answer');
+        this.renderPracticeQuestion();
+        this.startPracticeTimer();
+      },
+
+      findNextQuestion() {
+        const state = this.practiceState;
+        const total = state.questions.length;
+        for (let offset = 1; offset <= total; offset++) {
+          const idx = (state.current + offset) % total;
+          if (state.status[idx] === 'pending') return idx;
+        }
+        for (let i = 0; i < total; i++) {
+          if (state.status[i] === 'skipped' && state.scores[i] === null) return i;
+        }
+        return -1;
+      },
+
+      renderPracticeQuestion() {
+        const state = this.practiceState;
+        const q = state.questions[state.current];
+        document.getElementById('practice-current').textContent = state.current + 1;
+        document.getElementById('practice-total').textContent = state.questions.length;
+        document.getElementById('practice-progress').style.width = ((state.current + 1) / state.questions.length * 100) + '%';
+        document.getElementById('practice-type-tag').textContent = state.type === 'recognize' ? '识别练习' : '转译练习';
+        document.getElementById('practice-theme').textContent = q.theme;
+        document.getElementById('practice-theme-mobile').textContent = q.theme;
+        document.getElementById('practice-question').textContent = state.type === 'recognize' ? q.r_q : q.t_q;
+        document.getElementById('practice-input').value = '';
+        document.getElementById('practice-feedback').classList.add('hidden');
+        document.getElementById('btn-submit-practice').classList.remove('hidden');
+        document.getElementById('btn-next-practice').classList.add('hidden');
+        const finishBtn = document.getElementById('btn-finish-practice');
+        if (finishBtn) finishBtn.classList.add('hidden');
+        
+        const skipNotice = document.getElementById('skip-notice');
+        if (state.status[state.current] === 'skipped') skipNotice.classList.remove('hidden');
+        else skipNotice.classList.add('hidden');
+        
+        [1,2,3].forEach(i => {
+          const btn = document.getElementById('hint-btn-' + i);
+          if (btn) { btn.disabled = false; btn.classList.remove('opacity-50'); }
+        });
+        
+        this.updateFavButton(q.id, 'btn-fav');
+      },
+
+      updateFavButton(entryId, btnId) {
+        if (!this.currentUser) return;
+        const isFav = this.data.favorites.some(f => f.entryId === entryId && f.account === this.currentUser.account);
+        const btn = document.getElementById(btnId);
+        if (btn) btn.innerHTML = isFav ? '<i class="fa-solid fa-heart text-pink-500"></i>' : '<i class="fa-regular fa-heart"></i>';
+      },
+
+      startPracticeTimer() {
+        if (this.practiceState.timer) clearInterval(this.practiceState.timer);
+        let seconds = 600;
+        const update = () => {
+          const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+          const s = (seconds % 60).toString().padStart(2, '0');
+          const el = document.getElementById('practice-timer-lg');
+          if (el) el.textContent = `${m}:${s}`;
+          if (seconds <= 0) { clearInterval(this.practiceState.timer); this.confirmFinishPractice(); }
+          seconds--;
+        };
+        update();
+        this.practiceState.timer = setInterval(update, 1000);
+      },
+
+      showHint(level) {
+        const state = this.practiceState;
+        const q = state.questions[state.current];
+        const type = state.type;
+        let msg = '';
+        if (level === 1) {
+          msg = `📌 主题提示：本题属于【${q.theme}】主题下的设计策略`;
+        } else if (level === 2) {
+          const answer = type === 'recognize' ? q.r_a : q.t_core;
+          const firstChar = answer ? answer.charAt(0) : '?';
+          msg = `🔤 字形提示：答案共 ${answer ? answer.length : '?'} 个字，第一个字是「${firstChar}」`;
+        } else if (level === 3) {
+          const pool = type === 'recognize' ? (q.r_syn || '') : (q.t_core || '');
+          const hints = pool.split(',').filter(s => s.trim()).slice(0, 3).join('、') || '生态、空间、网络';
+          msg = `💡 关键词提示：本题涉及 ${hints} 等概念（非完整答案）`;
+        }
+        alert(msg);
+        const btn = document.getElementById('hint-btn-' + level);
+        if (btn) { btn.disabled = true; }
+        state.hintsUsed += 0.2;
+      },
+
+      showFeedback(score, tagText, text, correctAnswer, analysis) {
+        document.getElementById('feedback-score').textContent = score.toFixed(1) + '分';
+        document.getElementById('feedback-tag').textContent = tagText;
+        document.getElementById('feedback-tag').className = 'tag ' + (score >= 1 ? 'tag-green' : score >= 0.6 ? 'tag-blue' : 'tag-orange');
+        document.getElementById('feedback-text').textContent = text;
+        document.getElementById('feedback-answer').textContent = correctAnswer;
+        document.getElementById('feedback-analysis').textContent = analysis;
+        document.getElementById('practice-feedback').classList.remove('hidden');
+        document.getElementById('btn-submit-practice').classList.add('hidden');
+        document.getElementById('btn-next-practice').classList.remove('hidden');
+        const finishBtn = document.getElementById('btn-finish-practice');
+        if (finishBtn) finishBtn.classList.remove('hidden');
+      },
+
+      submitPractice() {
+        const state = this.practiceState;
+        const q = state.questions[state.current];
+        const input = document.getElementById('practice-input').value.trim();
+        if (!input) { alert('请输入答案'); return; }
+        let score = 0, isCorrect = false, correctAnswer = '', analysis = '';
+        if (state.type === 'recognize') {
+          correctAnswer = q.r_a;
+          const synonyms = q.r_syn ? q.r_syn.split(',').map(s => s.trim()) : [];
+          const hypernyms = q.r_hyp ? q.r_hyp.split(',').map(s => s.trim()) : [];
+          if (input === q.r_a) { score = 1.0; isCorrect = true; }
+          else if (synonyms.includes(input)) score = 0.8;
+          else if (hypernyms.includes(input)) score = 0.6;
+          analysis = `标准答案为"${q.r_a}"。同义词包括：${q.r_syn || '无'}。上位词包括：${q.r_hyp || '无'}。`;
+        } else {
+          correctAnswer = q.t_core;
+          const coreWords = q.t_core ? q.t_core.split(',').map(s => s.trim()) : [];
+          const synonyms = q.t_syn ? q.t_syn.split(',').map(s => s.trim()) : [];
+          const inputWords = input.split(/[,，]/).map(s => s.trim());
+          const matched = inputWords.filter(w => coreWords.includes(w)).length;
+          if (matched === coreWords.length && coreWords.length > 0) { score = 1.0; isCorrect = true; }
+          else if (matched > 0) score = matched / coreWords.length;
+          if (synonyms.includes(input)) score = Math.max(score, 0.8);
+          analysis = `核心词为：${q.t_core || '无'}。同义词包括：${q.t_syn || '无'}。相关词包括：${q.t_rel || '无'}。`;
+        }
+        score = Math.max(0, score - (state.hintsUsed || 0));
+        state.scores[state.current] = score;
+        state.answers[state.current] = input;
+        state.status[state.current] = 'answered';
+        if (score < 1) {
+          this.data.wrongQuestions.push({account: this.currentUser.account, entryId: q.id, question: state.type === 'recognize' ? q.r_q : q.t_q, userAnswer: input, correctAnswer, score, time: new Date().toISOString()});
+          this.saveData();
+        }
+        this.showFeedback(score, score >= 1 ? '精确' : score >= 0.8 ? '同义' : score >= 0.6 ? '上位' : '错误', isCorrect ? '回答正确！' : `回答不够准确。得分：${score.toFixed(1)}`, correctAnswer, analysis);
+      },
+
+      nextPractice() {
+        const next = this.findNextQuestion();
+        if (next === -1) this.confirmFinishPractice();
+        else {
+          this.practiceState.current = next;
+          this.renderPracticeQuestion();
+        }
+      },
+
+      skipPractice() {
+        const state = this.practiceState;
+        const q = state.questions[state.current];
+        state.scores[state.current] = 0;
+        state.answers[state.current] = '（跳过）';
+        state.status[state.current] = 'skipped';
+        state.skipCount[state.current]++;
+        this.data.wrongQuestions.push({account: this.currentUser.account, entryId: q.id, question: state.type === 'recognize' ? q.r_q : q.t_q, userAnswer: '（跳过）', correctAnswer: state.type === 'recognize' ? q.r_a : q.t_core, score: 0, time: new Date().toISOString()});
+        this.saveData();
+        this.showFeedback(0, '跳过', '你已放弃本题，请查看答案学习', state.type === 'recognize' ? q.r_a : q.t_core, state.type === 'recognize' ? `标准答案为"${q.r_a}"` : `核心词为：${q.t_core || '无'}`);
+      },
+
+      markSkip() {
+        const state = this.practiceState;
+        state.skipCount[state.current]++;
+        if (state.skipCount[state.current] > 1) {
+          this.skipPractice();
+          return;
+        }
+        state.status[state.current] = 'skipped';
+        const next = this.findNextQuestion();
+        if (next === -1) this.confirmFinishPractice();
+        else {
+          state.current = next;
+          this.renderPracticeQuestion();
+        }
+      },
+
+      confirmFinishPractice() {
+        const state = this.practiceState;
+        const answered = state.scores.filter(s => s !== null).length;
+        const skipped = state.status.filter((s, i) => s === 'skipped' && state.scores[i] === null).length;
+        const pending = state.questions.length - answered - skipped;
+        const msg = `确认交卷？\n\n已答 ${answered} 题\n暂时跳过 ${skipped} 题\n未答 ${pending} 题\n\n未答和暂时跳过的题目将按0分计算。`;
+        if (confirm(msg)) this.finishPractice();
+      },
+
+      finishPractice() {
+        if (this.practiceState.timer) clearInterval(this.practiceState.timer);
+        const state = this.practiceState;
+        for (let i = 0; i < state.scores.length; i++) {
+          if (state.scores[i] === null) {
+            state.scores[i] = 0;
+            state.answers[i] = state.status[i] === 'skipped' ? '（暂时跳过）' : '（未作答）';
+            state.status[i] = 'skipped';
+          }
+        }
+        const totalScore = state.scores.reduce((a, b) => a + b, 0);
+        const passCount = state.scores.filter(s => s >= 0.6).length;
+        if (!this.isGuest) {
+          this.data.practiceRecords.push({account: this.currentUser.account, type: state.type, totalScore: totalScore.toFixed(1), total: state.questions.length, pass: passCount, fail: state.questions.length - passCount, details: state.questions.map((q, i) => ({question: state.type === 'recognize' ? q.r_q : q.t_q, answer: state.answers[i], correctAnswer: state.type === 'recognize' ? q.r_a : q.t_core, score: state.scores[i], theme: q.theme})), time: new Date().toISOString()});
+          this.saveData();
+        }
+        document.getElementById('result-datetime').textContent = new Date().toLocaleString('zh-CN');
+        document.getElementById('result-total-score').textContent = totalScore.toFixed(1);
+        document.getElementById('result-total').textContent = state.questions.length;
+        document.getElementById('result-pass').textContent = passCount;
+        document.getElementById('result-fail').textContent = state.questions.length - passCount;
+        document.getElementById('result-list').innerHTML = state.questions.map((q, i) => `
+          <div class="card p-4">
+            <div class="flex justify-between items-start mb-2">
+              <span class="text-xs text-gray-500">第${i+1}题 · ${q.theme}</span>
+              <span class="tag ${state.scores[i] >= 1 ? 'tag-green' : state.scores[i] >= 0.6 ? 'tag-blue' : state.answers[i] === '（跳过）' ? 'tag-orange' : 'tag-gray'}">${state.scores[i].toFixed(1)}分</span>
+            </div>
+            <p class="text-sm text-gray-700 mb-2">${state.type === 'recognize' ? q.r_q : q.t_q}</p>
+            <div class="text-xs text-gray-500">
+              <p>你的答案：${state.answers[i] || '未作答'}</p>
+              ${state.answers[i] !== '（暂时跳过）' ? `<p>正确答案：${state.type === 'recognize' ? q.r_a : q.t_core}</p>` : ''}
+            </div>
+          </div>
+        `).join('');
+        this.navigate('practice-result');
+      },
+
+      quitPractice() { if (confirm('确定要退出练习吗？进度将不会保存。')) { if (this.practiceState.timer) clearInterval(this.practiceState.timer); this.navigate('student-home'); } },
+
+      toggleFavorite() {
+        if (!this.currentUser) return;
+        // 自动判断当前上下文：练习 / 考试 / PK
+        let state = this.practiceState || this.examState || this.pkState;
+        if (!state || !state.questions || state.questions.length === 0) return;
+        const q = state.questions[state.current];
+        if (!q) return;
+        // 获取题目文本和答案
+        let questionText, answerText;
+        if (this.practiceState) {
+          questionText = this.practiceState.type === 'recognize' ? q.r_q : q.t_q;
+          answerText = this.practiceState.type === 'recognize' ? q.r_a : q.t_core;
+        } else {
+          // 考试和PK默认使用识别题字段
+          questionText = q.r_q;
+          answerText = q.r_a;
+        }
+        const idx = this.data.favorites.findIndex(f => f.entryId === q.id && f.account === this.currentUser.account);
+        if (idx >= 0) this.data.favorites.splice(idx, 1);
+        else this.data.favorites.push({account: this.currentUser.account, entryId: q.id, question: questionText, answer: answerText, theme: q.theme, time: new Date().toISOString()});
+        this.saveData();
+        this.updateFavButton(q.id, 'btn-fav');
+        const examBtn = document.getElementById('btn-fav-exam');
+        if (examBtn) this.updateFavButton(q.id, 'btn-fav-exam');
+      },
+
+      removeFavorite(index) {
+        this.data.favorites.splice(index, 1);
+        this.saveData();
+        this.renderFavorites();
+      },
+      removeWrong(index) {
+        this.data.wrongQuestions.splice(index, 1);
+        this.saveData();
+        this.renderFavorites();
+      },
+
+      randomQuestions(count) {
+        // 从词条库中随机抽取指定数量的题目
+        if (!this.data.entries || this.data.entries.length === 0) return [];
+        count = Math.min(count, this.data.entries.length);
+        const indices = [];
+        while (indices.length < count) {
+          const idx = Math.floor(Math.random() * this.data.entries.length);
+          if (!indices.includes(idx)) indices.push(idx);
+        }
+        return indices.map(idx => ({...this.data.entries[idx]}));
+      },
+
+      startPK() {
+        if (!this.data.entries || this.data.entries.length === 0) {
+          alert('题库为空，无法开始PK');
+          return;
+        }
+        const count = Math.min(5, this.data.entries.length);
+        if (count === 0) { alert('题库为空'); return; }
+        const questions = this.randomQuestions(count);
+        if (!questions || questions.length === 0) {
+          alert('题目加载失败，请重试');
+          return;
+        }
+        this.pkState = {
+          current: 0,
+          total: questions.length,
+          myScore: 0,
+          oppScore: 0,
+          questions,
+          answers: new Array(questions.length).fill(''),
+          scores: new Array(questions.length).fill(null),
+          status: new Array(questions.length).fill('pending'),
+          skipCount: new Array(questions.length).fill(0),
+          timer: null
+        };
+        this.navigate('pk-answer');
+        // 使用setTimeout确保DOM更新后再渲染
+        setTimeout(() => {
+          this.renderPKQuestion();
+          this.startPKTimer();
+        }, 50);
+      },
+
+      renderPKQuestion() {
+        const state = this.pkState;
+        if (!state || !state.questions || state.questions.length === 0) {
+          alert('题目加载失败，请返回重试');
+          this.navigate('pk-lobby');
+          return;
+        }
+        const q = state.questions[state.current];
+        if (!q) {
+          this.confirmFinishPK();
+          return;
+        }
+        document.getElementById('pk-current').textContent = state.current + 1;
+        document.getElementById('pk-total').textContent = state.total;
+        document.getElementById('pk-progress').style.width = ((state.current + 1) / state.total * 100) + '%';
+        document.getElementById('pk-my-score').textContent = state.myScore;
+        document.getElementById('pk-opp-score').textContent = state.oppScore;
+        document.getElementById('pk-question').textContent = q.r_q || '题目加载失败';
+        document.getElementById('pk-input').value = '';
+        document.getElementById('pk-feedback').classList.add('hidden');
+        document.getElementById('btn-submit-pk').classList.remove('hidden');
+        document.getElementById('btn-next-pk').classList.add('hidden');
+        const finishBtn = document.getElementById('btn-finish-pk');
+        if (finishBtn) finishBtn.classList.add('hidden');
+      },
+
+      startPKTimer() {
+        if (this.pkState.timer) clearInterval(this.pkState.timer);
+        let seconds = 180;
+        const update = () => {
+          const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+          const s = (seconds % 60).toString().padStart(2, '0');
+          const el = document.getElementById('pk-timer');
+          if (el) el.textContent = `${m}:${s}`;
+          if (seconds <= 0) { clearInterval(this.pkState.timer); this.confirmFinishPK(); }
+          seconds--;
+        };
+        update();
+        this.pkState.timer = setInterval(update, 1000);
+      },
+
+      submitPK() {
+        const state = this.pkState;
+        if (!state || state.current >= state.questions.length) return;
+        const q = state.questions[state.current];
+        if (!q) return;
+        const input = document.getElementById('pk-input').value.trim();
+        if (!input) { alert('请输入答案'); return; }
+        let score = 0;
+        if (input === q.r_a) score = 1;
+        else if (q.r_syn && q.r_syn.split(',').map(s=>s.trim()).includes(input)) score = 0.8;
+        state.scores[state.current] = score;
+        state.answers[state.current] = input;
+        state.status[state.current] = 'answered';
+        state.myScore += score;
+        state.oppScore += Math.random() > 0.5 ? 1 : 0;
+        this.showPKFeedback(score, q);
+      },
+
+      showPKFeedback(score, q) {
+        document.getElementById('pk-feedback-answer').textContent = q.r_a;
+        document.getElementById('pk-feedback-analysis').textContent = `标准答案为"${q.r_a}"。同义词包括：${q.r_syn || '无'}。`;
+        document.getElementById('pk-feedback').classList.remove('hidden');
+        document.getElementById('btn-submit-pk').classList.add('hidden');
+        document.getElementById('btn-next-pk').classList.remove('hidden');
+        const finishBtn = document.getElementById('btn-finish-pk');
+        if (finishBtn) finishBtn.classList.remove('hidden');
+        if (this.pkState.current === this.pkState.total - 1) {
+          document.getElementById('btn-next-pk').textContent = '查看结果';
+          document.getElementById('btn-next-pk').onclick = () => this.confirmFinishPK();
+        } else {
+          document.getElementById('btn-next-pk').textContent = '进入下一题';
+          document.getElementById('btn-next-pk').onclick = () => this.nextPK();
+        }
+      },
+
+      nextPK() {
+        this.pkState.current++;
+        if (this.pkState.current >= this.pkState.total) this.confirmFinishPK();
+        else this.renderPKQuestion();
+      },
+
+      skipPK() {
+        const state = this.pkState;
+        if (!state || !state.questions[state.current]) return;
+        const q = state.questions[state.current];
+        state.scores[state.current] = 0;
+        state.answers[state.current] = '（跳过）';
+        state.status[state.current] = 'skipped';
+        state.oppScore += Math.random() > 0.5 ? 1 : 0;
+        this.showPKFeedback(0, q);
+      },
+
+      markSkipPK() {
+        const state = this.pkState;
+        if (!state || !state.questions[state.current]) return;
+        state.skipCount[state.current]++;
+        if (state.skipCount[state.current] > 1) {
+          this.skipPK();
+          return;
+        }
+        state.status[state.current] = 'skipped';
+        state.current++;
+        if (state.current >= state.total) {
+          const firstSkipped = state.status.findIndex((s, i) => s === 'skipped' && state.scores[i] === null);
+          if (firstSkipped !== -1) {
+            state.current = firstSkipped;
+            this.renderPKQuestion();
+          } else {
+            this.confirmFinishPK();
+          }
+        } else {
+          this.renderPKQuestion();
+        }
+      },
+
+      confirmFinishPK() {
+        const state = this.pkState;
+        if (!state) return;
+        const answered = state.scores.filter(s => s !== null).length;
+        const skipped = state.status.filter((s, i) => s === 'skipped' && state.scores[i] === null).length;
+        const pending = state.total - answered - skipped;
+        if (pending === 0 && skipped === 0) {
+          // 所有题目已作答，直接进入结果
+          this.finishPK();
+          return;
+        }
+        const msg = `确认交卷？\n\n已答 ${answered} 题\n暂时跳过 ${skipped} 题\n未答 ${pending} 题\n\n未答和暂时跳过的题目将按0分计算。`;
+        if (confirm(msg)) this.finishPK();
+      },
+
+      finishPK() {
+        if (!this.pkState) return;
+        if (this.pkState.timer) clearInterval(this.pkState.timer);
+        const state = this.pkState;
+        for (let i = 0; i < state.scores.length; i++) {
+          if (state.scores[i] === null) {
+            state.scores[i] = 0;
+            state.answers[i] = state.status[i] === 'skipped' ? '（暂时跳过）' : '（未作答）';
+          }
+        }
+        const win = state.myScore > state.oppScore;
+        document.getElementById('pk-emoji').textContent = win ? '🏆' : '😢';
+        document.getElementById('pk-result-title').textContent = win ? '胜利' : '失败';
+        document.getElementById('pk-result-desc').textContent = `你以 ${state.myScore}:${state.oppScore} ${win ? '战胜' : '不敌'}对手`;
+        document.getElementById('pk-final-my').textContent = state.myScore;
+        document.getElementById('pk-final-opp').textContent = state.oppScore;
+        if (!this.isGuest) {
+          this.data.pkRecords.push({account: this.currentUser.account, myScore: state.myScore, oppScore: state.oppScore, win, time: new Date().toISOString()});
+          this.saveData();
+        }
+        this.navigate('pk-result');
+      },
+
+      renderExamList() {
+        const container = document.getElementById('exam-list-container');
+        const activeExams = this.data.exams.filter(e => e.status === 'active');
+        if (activeExams.length === 0) { container.innerHTML = '<div class="text-center text-gray-500 py-8">暂无进行中的考试</div>'; return; }
+        container.innerHTML = activeExams.map(exam => `
+          <div class="card p-5 cursor-pointer hover:border-blue-200" onclick="APP.startExam(${exam.id})">
+            <div class="flex justify-between items-start">
+              <div><h3 class="font-bold text-gray-800">${exam.name}</h3><p class="text-sm text-gray-500 mt-1">${exam.count}题 · ${exam.time}分钟</p><p class="text-xs text-gray-400 mt-1">创建时间：${exam.createdAt}</p></div>
+              <span class="tag tag-blue">进行中</span>
+            </div>
+          </div>
+        `).join('');
+      },
+            startExam(examId) {
+        const exam = this.data.exams.find(e => e.id === examId);
+        if (!exam) return;
+        
+        // 过滤无效题目、去重，并自动跳过空题
+        const seen = new Set();
+        const validQuestions = [];
+        for (const idx of exam.questions) {
+          if (seen.has(idx)) continue; // 跳过重复索引
+          seen.add(idx);
+          const q = this.data.entries[idx];
+          if (q !== undefined && q !== null) {
+            validQuestions.push({...q}); // 复制对象，防止引用污染
+          }
+        }
+        
+        if (validQuestions.length === 0) { 
+          alert('考试题目无效，题库可能已更新，请重新创建考试'); 
+          return; 
+        }
+        
+        this.examState = {
+          examId, 
+          questions: validQuestions, 
+          current: 0, 
+          answers: [], 
+          scores: [], 
+          startTime: Date.now(), 
+          timer: null, 
+          timeLimit: exam.time * 60
+        };
+        this.navigate('exam-answer');
+        this.renderExamQuestion();
+        this.startExamTimer();
+      },
+      renderExamQuestion() {
+        const state = this.examState;
+        if (state.current >= state.questions.length) { this.finishExam(); return; }
+        const q = state.questions[state.current];
+        if (!q) { state.current++; this.renderExamQuestion(); return; }
+        document.getElementById('exam-title').textContent = '考试进行中';
+        document.getElementById('exam-current').textContent = state.current + 1;
+        document.getElementById('exam-total').textContent = state.questions.length;
+        document.getElementById('exam-current-mobile').textContent = state.current + 1;
+        document.getElementById('exam-total-mobile').textContent = state.questions.length;
+        document.getElementById('exam-progress').style.width = ((state.current + 1) / state.questions.length * 100) + '%';
+        document.getElementById('exam-type-tag').textContent = '识别题';
+        document.getElementById('exam-question').textContent = q.r_q;
+        document.getElementById('exam-input').value = '';
+        this.updateFavButton(q.id, 'btn-fav-exam');
+        const submitBtn = document.getElementById('btn-submit-exam');
+        const finishBtn = document.getElementById('btn-finish-exam');
+        if (state.current === state.questions.length - 1) {
+          submitBtn.textContent = '提交并交卷';
+          submitBtn.classList.remove('hidden');
+          finishBtn.classList.add('hidden');
+        } else {
+          submitBtn.textContent = '提交答案';
+          submitBtn.classList.remove('hidden');
+          finishBtn.classList.add('hidden');
+        }
+      },
+      startExamTimer() {
+        if (this.examState.timer) clearInterval(this.examState.timer);
+        let seconds = this.examState.timeLimit;
+        const update = () => {
+          const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+          const s = (seconds % 60).toString().padStart(2, '0');
+          const el = document.getElementById('exam-timer-lg');
+          if (el) el.textContent = `${m}:${s}`;
+          if (seconds <= 0) { clearInterval(this.examState.timer); this.finishExam(); }
+          seconds--;
+        };
+        update();
+        this.examState.timer = setInterval(update, 1000);
+      },
+      submitExam() {
+        const state = this.examState;
+        if (state.current >= state.questions.length) { this.finishExam(); return; }
+        const q = state.questions[state.current];
+        if (!q) { state.current++; if (state.current >= state.questions.length) this.finishExam(); else this.renderExamQuestion(); return; }
+        const input = document.getElementById('exam-input').value.trim();
+        if (!input) { alert('请输入答案'); return; }
+        let score = 0;
+        if (input === q.r_a) score = 1;
+        else if (q.r_syn && q.r_syn.split(',').map(s=>s.trim()).includes(input)) score = 0.8;
+        state.answers.push(input); state.scores.push(score);
+        if (score < 1) {
+          this.data.wrongQuestions.push({account: this.currentUser.account, entryId: q.id, question: q.r_q, userAnswer: input, correctAnswer: q.r_a, score, time: new Date().toISOString()});
+          this.saveData();
+        }
+        state.current++;
+        if (state.current >= state.questions.length) this.finishExam();
+        else this.renderExamQuestion();
+      },
+      skipExam() {
+        this.examState.scores.push(0); this.examState.answers.push('');
+        this.examState.current++;
+        if (this.examState.current >= this.examState.questions.length) { this.finishExam(); return; }
+        while (this.examState.current < this.examState.questions.length && !this.examState.questions[this.examState.current]) { this.examState.scores.push(0); this.examState.answers.push(''); this.examState.current++; }
+        if (this.examState.current >= this.examState.questions.length) this.finishExam();
+        else this.renderExamQuestion();
+      },
+      markExamSkip() {
+        this.examState.scores.push(0); this.examState.answers.push('（暂时跳过）');
+        this.examState.current++;
+        if (this.examState.current >= this.examState.questions.length) { this.finishExam(); return; }
+        while (this.examState.current < this.examState.questions.length && !this.examState.questions[this.examState.current]) { this.examState.scores.push(0); this.examState.answers.push(''); this.examState.current++; }
+        if (this.examState.current >= this.examState.questions.length) this.finishExam();
+        else this.renderExamQuestion();
+      },
+      quitExam() { if (confirm('确定要退出考试吗？进度将不会保存。')) { if (this.examState.timer) clearInterval(this.examState.timer); this.navigate('exam-list'); } },
+      
+      confirmFinishExam() {
+        const state = this.examState;
+        const answered = state.scores.length;
+        const total = state.questions.length;
+        const pending = total - answered;
+        const msg = `确认交卷？\n\n已答 ${answered} 题\n未答 ${pending} 题\n\n未答的题目将按0分计算。`;
+        if (confirm(msg)) this.finishExam();
+      },
+
+      finishExam() {
+        if (this.examState.timer) clearInterval(this.examState.timer);
+        const state = this.examState;
+        // Fill missing scores/answers to prevent undefined access
+        while (state.scores.length < state.questions.length) { state.scores.push(0); state.answers.push('（未作答）'); }
+        const validScores = state.scores.filter(s => typeof s === 'number');
+        const totalScore = validScores.reduce((a, b) => a + b, 0);
+        const percentage = state.questions.length > 0 ? Math.round((totalScore / state.questions.length) * 100) : 0;
+        if (!this.isGuest) {
+          this.data.examRecords.push({
+            account: this.currentUser.account,
+            examId: state.examId,
+            examName: this.data.exams.find(e => e.id === state.examId)?.name || '未知考试',
+            score: percentage,
+            total: state.questions.length,
+            correct: state.scores.filter(s => s >= 0.6).length,
+            details: state.questions.map((q, i) => ({
+              question: q.r_q,
+              theme: q.theme,
+              userAnswer: state.answers[i] || '（未作答）',
+              correctAnswer: q.r_a,
+              score: state.scores[i],
+              synonyms: q.r_syn || '',
+              hypernyms: q.r_hyp || ''
+            })),
+            time: new Date().toISOString()
+          });
+          this.saveData();
+        }
+        document.getElementById('exam-result-name').textContent = this.data.exams.find(e => e.id === state.examId)?.name || '未知考试';
+        document.getElementById('exam-result-score').textContent = percentage;
+        document.getElementById('exam-feedback-list').innerHTML = state.questions.map((q, i) => {
+          const userAnswer = state.answers[i] || '（未作答）';
+          const isCorrect = state.scores[i] >= 1;
+          const isPass = state.scores[i] >= 0.6;
+          return `
+            <div class="card p-4 border-l-4 ${isCorrect ? 'border-teal-500' : isPass ? 'border-blue-500' : 'border-orange-500'} mb-3">
+              <div class="flex justify-between items-start mb-2">
+                <span class="text-xs font-medium text-gray-500">第${i+1}题 · ${q.theme}</span>
+                <span class="tag ${isCorrect ? 'tag-green' : isPass ? 'tag-blue' : 'tag-orange'}">${state.scores[i].toFixed(1)}分</span>
+              </div>
+              <p class="text-sm text-gray-800 mb-3 font-medium leading-relaxed">${q.r_q}</p>
+              <div class="bg-gray-50 rounded-lg p-3 space-y-2 text-sm">
+                <div class="flex gap-2">
+                  <span class="text-gray-500 w-16 shrink-0">你的答案</span>
+                  <span class="${isCorrect ? 'text-teal-700 font-medium' : 'text-orange-600 font-medium'}">${userAnswer}</span>
+                </div>
+                <div class="flex gap-2">
+                  <span class="text-gray-500 w-16 shrink-0">正确答案</span>
+                  <span class="text-teal-700 font-medium">${q.r_a}</span>
+                </div>
+                <div class="flex gap-2">
+                  <span class="text-gray-500 w-16 shrink-0">参考解析</span>
+                  <span class="text-gray-600 leading-relaxed">同义词：${q.r_syn || '无'}；上位词：${q.r_hyp || '无'}</span>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+        this.navigate('exam-result');
+      },
+
+      switchHistory(type) {
+        this.historyTab = type;
+        document.getElementById('tab-his-practice').className = type === 'practice' ? 'flex-1 lg:flex-none py-2 px-4 rounded-lg bg-teal-600 text-white text-sm font-medium' : 'flex-1 lg:flex-none py-2 px-4 rounded-lg bg-white text-gray-600 text-sm font-medium border';
+        document.getElementById('tab-his-exam').className = type === 'exam' ? 'flex-1 lg:flex-none py-2 px-4 rounded-lg bg-teal-600 text-white text-sm font-medium' : 'flex-1 lg:flex-none py-2 px-4 rounded-lg bg-white text-gray-600 text-sm font-medium border';
+        this.renderHistory();
+      },
+      renderHistory() {
+        const list = document.getElementById('history-list');
+        const records = this.historyTab === 'practice' ? this.data.practiceRecords.filter(r => r.account === this.currentUser.account) : this.data.examRecords.filter(r => r.account === this.currentUser.account);
+        if (records.length === 0) { list.innerHTML = '<div class="text-center text-gray-500 py-8">暂无记录</div>'; return; }
+        list.innerHTML = records.slice().reverse().map(r => {
+          const date = new Date(r.time).toLocaleString('zh-CN');
+          if (this.historyTab === 'practice') {
+            return `<div class="card p-4"><div class="flex justify-between items-start mb-2"><div><span class="tag ${r.type === 'recognize' ? 'tag-green' : 'tag-blue'}">${r.type === 'recognize' ? '识别练习' : '转译练习'}</span><p class="text-xs text-gray-400 mt-1">${date}</p></div><span class="text-lg font-bold text-teal-600">${r.totalScore}分</span></div><div class="flex gap-4 text-xs text-gray-500"><span>总题：${r.total}</span><span>通过：${r.pass}</span><span>未通过：${r.fail}</span></div></div>`;
+          } else {
+            return `<div class="card p-4"><div class="flex justify-between items-start mb-2"><div><p class="font-medium text-gray-800">${r.examName}</p><p class="text-xs text-gray-400 mt-1">${date}</p></div><span class="text-lg font-bold text-blue-600">${r.score}分</span></div><div class="flex gap-4 text-xs text-gray-500"><span>总题：${r.total}</span><span>正确：${r.correct}</span></div></div>`;
+          }
+        }).join('');
+      },
+
+      drawGrowthChart() {
+        const canvas = document.getElementById('growthCanvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const records = this.data.practiceRecords.filter(r => r.account === this.currentUser.account);
+        canvas.width = canvas.offsetWidth; canvas.height = canvas.offsetHeight;
+        const w = canvas.width, h = canvas.height, padding = 40;
+        ctx.clearRect(0, 0, w, h);
+        if (records.length === 0) { ctx.fillStyle = '#9ca3af'; ctx.font = '14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('暂无数据', w/2, h/2); return; }
+        
+        const cmiData = records.map((_, idx) => {
+          const recent = records.slice(Math.max(0, idx-4), idx+1);
+          const recog = recent.filter(r => r.type === 'recognize');
+          const trans = recent.filter(r => r.type === 'translate');
+          const rScore = recog.length ? (recog.reduce((s,r)=>s+parseFloat(r.totalScore),0)/recog.length/10) : 0;
+          const tScore = trans.length ? (trans.reduce((s,r)=>s+parseFloat(r.totalScore),0)/trans.length/10) : 0;
+          const themes = new Set(recent.flatMap(r => r.details?.map(d => d.theme) || [])).size;
+          const bonus = Math.min(themes / 5, 1);
+          return (rScore * 40 + tScore * 40 + bonus * 20);
+        });
+        
+        const maxVal = 100, minVal = 0, range = maxVal - minVal;
+        ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(padding, padding); ctx.lineTo(padding, h - padding); ctx.lineTo(w - padding, h - padding); ctx.stroke();
+        ctx.strokeStyle = '#0d9488'; ctx.lineWidth = 2; ctx.beginPath();
+        const stepX = (w - 2 * padding) / (cmiData.length - 1 || 1);
+        cmiData.forEach((val, i) => { const x = padding + i * stepX; const y = h - padding - ((val - minVal) / range) * (h - 2 * padding); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+        ctx.stroke();
+        cmiData.forEach((val, i) => { const x = padding + i * stepX; const y = h - padding - ((val - minVal) / range) * (h - 2 * padding); ctx.fillStyle = '#0d9488'; ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill(); });
+        
+        document.getElementById('growth-total').textContent = records.length;
+        const avg = cmiData.length > 0 ? Math.round(cmiData.reduce((a,b) => a+b, 0) / cmiData.length) : 0;
+        document.getElementById('growth-avg').textContent = avg + '%';
+        let streak = 0;
+        for (let i = records.length - 1; i >= 0; i--) { if (records[i].pass >= records[i].total * 0.6) streak++; else break; }
+        document.getElementById('growth-streak').textContent = streak;
+      },
+
+      switchFavTab(tab) {
+        this.favTab = tab;
+        document.getElementById('tab-fav').className = tab === 'fav' ? 'flex-1 lg:flex-none py-2 px-4 rounded-lg bg-pink-500 text-white text-sm font-medium' : 'flex-1 lg:flex-none py-2 px-4 rounded-lg bg-white text-gray-600 text-sm font-medium border';
+        document.getElementById('tab-wrong').className = tab === 'wrong' ? 'flex-1 lg:flex-none py-2 px-4 rounded-lg bg-pink-500 text-white text-sm font-medium' : 'flex-1 lg:flex-none py-2 px-4 rounded-lg bg-white text-gray-600 text-sm font-medium border';
+        this.renderFavorites();
+      },
+      renderFavorites() {
+        const list = document.getElementById('fav-list');
+        const items = this.favTab === 'fav' ? this.data.favorites.filter(f => f.account === this.currentUser.account) : this.data.wrongQuestions.filter(w => w.account === this.currentUser.account);
+        if (items.length === 0) { list.innerHTML = `<div class="text-center text-gray-500 py-8">暂无${this.favTab === 'fav' ? '收藏' : '错题'}</div>`; return; }
+        list.innerHTML = items.map((item, i) => `
+          <div class="card p-4">
+            <div class="flex justify-between items-start mb-2">
+              <span class="text-xs text-gray-500">${item.theme || '未知主题'}</span>
+              <div class="flex gap-2">
+                ${this.favTab === 'fav' ? `<button onclick="APP.removeFavorite(${i})" class="text-xs text-gray-400 hover:text-red-500"><i class="fa-solid fa-trash"></i> 取消收藏</button>` : `<button onclick="APP.removeWrong(${i})" class="text-xs text-gray-400 hover:text-red-500"><i class="fa-solid fa-trash"></i> 移除</button>`}
+              </div>
+            </div>
+            <p class="text-sm text-gray-700 mb-2">${item.question}</p>
+            <p class="text-xs text-gray-500">答案：${item.answer || item.correctAnswer}</p>
+          </div>
+        `).join('');
+      },
+
+      switchRank(type) {
+        this.rankType = type;
+        document.getElementById('tab-rank-count').className = type === 'count' ? 'flex-1 lg:flex-none py-2 px-4 rounded-lg bg-yellow-500 text-white text-sm font-medium' : 'flex-1 lg:flex-none py-2 px-4 rounded-lg bg-white text-gray-600 text-sm font-medium border';
+        document.getElementById('tab-rank-accuracy').className = type === 'accuracy' ? 'flex-1 lg:flex-none py-2 px-4 rounded-lg bg-yellow-500 text-white text-sm font-medium' : 'flex-1 lg:flex-none py-2 px-4 rounded-lg bg-white text-gray-600 text-sm font-medium border';
+        this.renderRanking();
+      },
+      renderRanking() {
+        const list = document.getElementById('rank-list');
+        const students = this.data.users.filter(u => u.role === 'student');
+        const ranked = students.map(s => {
+          const records = this.data.practiceRecords.filter(r => r.account === s.account);
+          const total = records.length;
+          const avg = total > 0 ? (records.reduce((sum, r) => sum + (parseFloat(r.totalScore) || 0), 0) / total / 10 * 100).toFixed(0) : 0;
+          return {...s, total, avg: parseInt(avg)};
+        });
+        if (this.rankType === 'count') ranked.sort((a, b) => b.total - a.total); else ranked.sort((a, b) => b.avg - a.avg);
+        list.innerHTML = ranked.slice(0, 10).map((s, i) => `
+          <div class="card p-4 flex items-center gap-3">
+            <div class="w-8 h-8 ${i < 3 ? 'bg-yellow-100 text-yellow-700' : 'bg-gray-100 text-gray-600'} rounded-full flex items-center justify-center font-bold text-sm">${i + 1}</div>
+            <div class="w-8 h-8 bg-teal-100 rounded-full flex items-center justify-center text-teal-700 text-xs">${(s.name || s.account).charAt(0)}</div>
+            <div class="flex-1"><p class="text-sm font-medium">${s.name || s.account}</p><p class="text-xs text-gray-400">${s.class || '未知班级'}</p></div>
+            <div class="text-right"><p class="text-sm font-bold text-gray-800">${this.rankType === 'count' ? s.total + '次' : s.avg + '%'}</p></div>
+          </div>
+        `).join('');
+      },
+
+      renderProfile() {
+        if (!this.currentUser) return;
+        document.getElementById('profile-account').textContent = this.currentUser.account;
+        document.getElementById('profile-name').value = this.currentUser.name || '';
+        document.getElementById('profile-class').value = this.currentUser.class || '';
+        document.getElementById('profile-avatar').textContent = (this.currentUser.name || this.currentUser.account).charAt(0);
+      },
+      saveProfile() {
+        const name = document.getElementById('profile-name').value.trim();
+        const cls = document.getElementById('profile-class').value.trim();
+        this.currentUser.name = name || this.currentUser.name; this.currentUser.class = cls;
+        const user = this.data.users.find(u => u.account === this.currentUser.account);
+        if (user) { user.name = this.currentUser.name; user.class = this.currentUser.class; }
+        this.saveData(); this.saveSession(); alert('保存成功'); this.navigate('student-home');
+      },
+
+      renderTeacherHome() { if (!this.currentUser) return; document.getElementById('teacher-name').textContent = this.currentUser.name || '老师'; },
+      renderEntryList() {
+        const search = document.getElementById('entry-search')?.value.trim().toLowerCase() || '';
+        const entries = search ? this.data.entries.filter(e => e.strategy.toLowerCase().includes(search) || e.theme.toLowerCase().includes(search)) : this.data.entries;
+        const systemCount = entries.filter(e => e.source === 'system').length;
+        const extCount = entries.filter(e => e.source === 'extended').length;
+        const setText = (id, val) => { const el = document.getElementById(id); if(el) el.textContent = val; };
+        setText('entry-count', entries.length); setText('entry-system', systemCount); setText('entry-extended', extCount);
+        setText('entry-count-lg', entries.length); setText('entry-system-lg', systemCount); setText('entry-extended-lg', extCount);
+        const list = document.getElementById('entry-list');
+        list.innerHTML = entries.map(e => `
+          <div class="card p-4 lg:p-4 lg:border-0 lg:rounded-none lg:border-b lg:last:border-0 flex justify-between items-center">
+            <div><div class="flex items-center gap-2 mb-1"><span class="text-sm font-medium text-gray-800">${e.strategy}</span><span class="tag ${e.source === 'system' ? 'tag-green' : 'tag-blue'}">${e.source === 'system' ? '系统' : '扩展'}</span></div><p class="text-xs text-gray-500">${e.theme} · ${e.id}</p></div>
+            <div class="flex gap-2">
+              <button onclick="APP.editEntry('${e.id}')" class="text-gray-400 hover:text-teal-600"><i class="fa-solid fa-pen"></i></button>
+              ${e.source === 'system' ? '<span class="text-xs text-gray-300" title="系统默认词条不可删除"><i class="fa-solid fa-lock"></i></span>' : `<button onclick="APP.deleteEntry('${e.id}')" class="text-gray-400 hover:text-red-600"><i class="fa-solid fa-trash"></i></button>`}
+            </div>
+          </div>
+        `).join('');
+      },
+      editEntry(id) {
+        const e = this.data.entries.find(entry => entry.id === id);
+        if (!e) return;
+        if (e.source === 'system') {
+          alert('系统默认词条不可编辑');
+          return;
+        }
+        document.getElementById('e-id').value = e.id; 
+        document.getElementById('e-theme').value = e.theme; 
+        document.getElementById('e-strategy').value = e.strategy; 
+        document.getElementById('e-source').value = e.source;
+        document.getElementById('e-r-q').value = e.r_q || ''; 
+        document.getElementById('e-r-a').value = e.r_a || ''; 
+        document.getElementById('e-r-syn').value = e.r_syn || ''; 
+        document.getElementById('e-r-hyp').value = e.r_hyp || '';
+        document.getElementById('e-t-q').value = e.t_q || ''; 
+        document.getElementById('e-t-core').value = e.t_core || ''; 
+        document.getElementById('e-t-syn').value = e.t_syn || ''; 
+        document.getElementById('e-t-hyp').value = e.t_hyp || ''; 
+        document.getElementById('e-t-rel').value = e.t_rel || '';
+        document.getElementById('e-case').value = e.case || ''; 
+        document.getElementById('e-pool').value = e.pool || '';
+        document.getElementById('entry-edit-title').textContent = '编辑词条'; 
+        document.getElementById('entry-edit-title-lg').textContent = '编辑词条';
+        this.navigate('entry-edit');
+      },
+      deleteEntry(id) { 
+        if (!confirm('确定删除该词条吗？')) return; 
+        const idx = this.data.entries.findIndex(e => e.id === id); 
+        if (idx >= 0) { 
+          if (this.data.entries[idx].source === 'system') { alert('系统默认词条不可删除'); return; }
+          this.data.entries.splice(idx, 1); 
+          this.saveData(); 
+          this.renderEntryList(); 
+        } 
+      },
+      saveEntry() {
+        const id = document.getElementById('e-id').value.trim();
+        if (!id) { alert('请输入词条编码'); return; }
+        const entry = {
+          id, 
+          theme: document.getElementById('e-theme').value, 
+          strategy: document.getElementById('e-strategy').value.trim(), 
+          source: 'extended', 
+          r_q: document.getElementById('e-r-q').value.trim(), 
+          r_a: document.getElementById('e-r-a').value.trim(), 
+          r_syn: document.getElementById('e-r-syn').value.trim(), 
+          r_hyp: document.getElementById('e-r-hyp').value.trim(), 
+          t_q: document.getElementById('e-t-q').value.trim(), 
+          t_core: document.getElementById('e-t-core').value.trim(), 
+          t_syn: document.getElementById('e-t-syn').value.trim(), 
+          t_hyp: document.getElementById('e-t-hyp').value.trim(), 
+          t_rel: document.getElementById('e-t-rel').value.trim(), 
+          case: document.getElementById('e-case').value.trim(), 
+          pool: document.getElementById('e-pool').value.trim()
+        };
+        const existing = this.data.entries.findIndex(e => e.id === id);
+        if (existing >= 0) {
+          const oldEntry = this.data.entries[existing];
+          if (oldEntry.source === 'system') {
+            alert('系统默认词条不可修改');
+            return;
+          }
+          this.data.entries[existing] = entry;
+        } else {
+          this.data.entries.push(entry);
+        }
+        this.saveData(); 
+        alert('保存成功'); 
+        this.navigate('entry-list');
+      },
+      downloadTemplate() {
+        const headers = '词条编码,所属主题,策略名称,识别_题干,识别_答案,识别_同义词,识别_上位词,转译_题干,转译_核心词,转译_同义词,转译_上位词,转译_相关词,案例,组合池,词条来源';
+        const blob = new Blob([headers], {type: 'text/csv;charset=utf-8;'});
+        const link = document.createElement('a'); 
+        link.href = URL.createObjectURL(blob); 
+        link.download = '词条导入模板.csv'; 
+        link.click();
+      },
+      handleCSV(input) {
+        const file = input.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const text = e.target.result;
+          const lines = text.split('\n').filter(l => l.trim());
+          let preview = [];
+          let errors = [];
+          for (let i = 1; i < lines.length; i++) {
+            const cols = lines[i].split(',');
+            if (cols.length < 3) { errors.push(`第${i+1}行：列数不足`); continue; }
+            const id = cols[0].trim();
+            const strategy = cols[2].trim();
+            if (!id || !strategy) { errors.push(`第${i+1}行：编码或策略名称为空`); continue; }
+            preview.push({id, strategy, theme: cols[1].trim()});
+          }
+          if (errors.length > 0) {
+            alert('导入出现错误：\n' + errors.slice(0,5).join('\n') + '\n请检查 CSV 格式');
+            return;
+          }
+          if (preview.length === 0) { alert('未解析到有效数据，请检查文件内容'); return; }
+          this.csvPreviewData = {lines, preview};
+          document.getElementById('csv-preview-area').classList.remove('hidden');
+          document.getElementById('csv-preview-count').textContent = `共解析 ${preview.length} 条，确认导入吗？`;
+          document.getElementById('csv-preview-list').innerHTML = preview.slice(0, 10).map(p => `
+            <div class="flex justify-between p-2 bg-gray-50 rounded"><span>${p.id}</span><span>${p.strategy}</span><span class="text-gray-400">${p.theme}</span></div>
+          `).join('') + (preview.length > 10 ? `<div class="text-center text-gray-400 py-1">...等共${preview.length}条</div>` : '');
+        };
+        reader.readAsText(file);
+      },
+      confirmImport() {
+        if (!this.csvPreviewData || !this.csvPreviewData.lines) return;
+        const lines = this.csvPreviewData.lines;
+        let added = 0;
+        for (let i = 1; i < lines.length; i++) {
+          const cols = lines[i].split(',');
+          if (cols.length >= 15) {
+            const entry = {
+              id: cols[0].trim(),
+              theme: cols[1].trim(),
+              strategy: cols[2].trim(),
+              source: cols[14].trim() || 'extended',
+              r_q: cols[3].trim(),
+              r_a: cols[4].trim(),
+              r_syn: cols[5].trim(),
+              r_hyp: cols[6].trim(),
+              t_q: cols[7].trim(),
+              t_core: cols[8].trim(),
+              t_syn: cols[9].trim(),
+              t_hyp: cols[10].trim(),
+              t_rel: cols[11].trim(),
+              case: cols[12].trim(),
+              pool: cols[13].trim()
+            };
+            if (entry.id && entry.strategy) {
+              if (entry.source === 'system') {
+                // 导入时强制设为扩展，防止篡改系统库
+                entry.source = 'extended';
+              }
+              const existing = this.data.entries.findIndex(e => e.id === entry.id);
+              if (existing >= 0) {
+                const oldEntry = this.data.entries[existing];
+                if (oldEntry.source === 'system') {
+                  // 不允许通过导入覆盖系统词条
+                  continue;
+                }
+                this.data.entries[existing] = entry;
+              } else {
+                this.data.entries.push(entry);
+              }
+              added++;
+            }
+          }
+        }
+        this.saveData();
+        alert(`导入成功！共添加/更新 ${added} 条扩展词条。当前题库共 ${this.data.entries.length} 道题。`);
+        document.getElementById('csv-preview-area').classList.add('hidden');
+        document.getElementById('csv-file').value = '';
+        this.csvPreviewData = [];
+        this.navigate('entry-list');
+      },
+      cancelImport() {
+        document.getElementById('csv-preview-area').classList.add('hidden');
+        document.getElementById('csv-file').value = '';
+        this.csvPreviewData = [];
+      },
+      renderExamManage() {
+        const list = document.getElementById('exam-manage-list');
+        list.innerHTML = this.data.exams.map(exam => `
+          <div class="card p-5">
+            <div class="flex justify-between items-start">
+              <div><h3 class="font-bold text-gray-800">${exam.name}</h3><p class="text-sm text-gray-500 mt-1">${exam.count}题 · ${exam.time}分钟 · ${exam.status === 'active' ? '进行中' : '已结束'}</p></div>
+              <div class="flex gap-2"><button onclick="APP.toggleExamStatus(${exam.id})" class="text-sm text-gray-500 hover:text-blue-600">${exam.status === 'active' ? '结束' : '开启'}</button></div>
+            </div>
+          </div>
+        `).join('');
+      },
+      toggleExamStatus(examId) { 
+        const exam = this.data.exams.find(e => e.id === examId); 
+        if (exam) { 
+          exam.status = exam.status === 'active' ? 'ended' : 'active'; 
+          this.saveData(); 
+          this.renderExamManage(); 
+        } 
+      },
+      renderExamCreate() {
+        document.getElementById('exam-entry-count').textContent = this.data.entries.length;
+      },
+     createExam() {
+  const name = document.getElementById('exam-name').value.trim();
+  const count = parseInt(document.getElementById('exam-count').value) || 10;
+  const time = parseInt(document.getElementById('exam-time').value) || 10;
+  if (!name) { alert('请输入考试名称'); return; }
+  if (count > this.data.entries.length) { alert(`题库只有${this.data.entries.length}道题，无法创建${count}题的考试`); return; }
+
+  // 主题分布控制：同一主题不超过40%
+  const maxPerTheme = Math.max(1, Math.ceil(count * 0.4));
+  const themeGroups = {};
+  this.data.entries.forEach((e, idx) => {
+    if (!themeGroups[e.theme]) themeGroups[e.theme] = [];
+    themeGroups[e.theme].push(idx);
+  });
+
+  const selected = new Set();
+  const themes = Object.keys(themeGroups).sort(() => Math.random() - 0.5);
+
+  // 第一阶段：每个主题最多取40%，随机抽取
+  for (const theme of themes) {
+    if (selected.size >= count) break;
+    const available = [...themeGroups[theme]].sort(() => Math.random() - 0.5);
+    const take = Math.min(available.length, maxPerTheme, count - selected.size);
+    for (let i = 0; i < take; i++) {
+      selected.add(available[i]);
+    }
+  }
+
+  // 第二阶段：如仍不足，从剩余题目中补充（确保不重复）
+  if (selected.size < count) {
+    const allIndices = this.data.entries.map((_, idx) => idx);
+    const remaining = allIndices.filter(idx => !selected.has(idx)).sort(() => Math.random() - 0.5);
+    while (selected.size < count && remaining.length > 0) {
+      selected.add(remaining.pop());
+    }
+  }
+
+  // 打乱最终顺序
+  const indices = Array.from(selected).sort(() => Math.random() - 0.5);
+
+  const exam = {id: Date.now(), name, count, time, questions: indices, status: 'active', createdAt: new Date().toISOString().split('T')[0]};
+  this.data.exams.push(exam);
+  this.saveData();
+  alert('创建成功');
+  this.navigate('exam-manage');
+},
+      renderStudentList() {
+        const search = document.getElementById('student-search')?.value.trim().toLowerCase() || '';
+        const students = this.data.users.filter(u => u.role === 'student');
+        const filtered = search ? students.filter(s => (s.name || s.account).toLowerCase().includes(search)) : students;
+        const list = document.getElementById('student-list');
+        list.innerHTML = filtered.map(s => {
+          const records = this.data.practiceRecords.filter(r => r.account === s.account);
+          const total = records.length;
+          const avg = total > 0 ? (records.reduce((sum, r) => sum + (parseFloat(r.totalScore) || 0), 0) / total / 10 * 100).toFixed(0) : 0;
+          return `<div class="card p-4 flex items-center gap-3 cursor-pointer hover:border-purple-200" onclick="APP.viewStudentDetail('${s.account}')">
+            <div class="w-8 h-8 bg-teal-100 rounded-full flex items-center justify-center text-teal-700 text-xs">${(s.name || s.account).charAt(0)}</div>
+            <div class="flex-1"><p class="text-sm font-medium">${s.name || s.account}</p><p class="text-xs text-gray-400">${s.class || '未知班级'}</p></div>
+            <div class="text-right text-xs text-gray-500"><p>练习${total}次</p><p>准确率${avg}%</p></div>
+            <i class="fa-solid fa-chevron-right text-gray-300"></i>
+          </div>`;
+        }).join('');
+      },
+      viewStudentDetail(account) {
+        const student = this.data.users.find(u => u.account === account);
+        if (!student) return;
+        this.currentStudentDetail = account;
+        this.navigate('student-detail');
+      },
+      renderStudentDetail() {
+        const student = this.data.users.find(u => u.account === this.currentStudentDetail);
+        if (!student) return;
+        document.getElementById('student-detail-name').textContent = (student.name || student.account) + ' 的学习数据';
+        document.getElementById('student-detail-name-lg').textContent = (student.name || student.account) + ' 的学习数据';
+        
+        const records = this.data.practiceRecords.filter(r => r.account === this.currentStudentDetail);
+        document.getElementById('detail-total').textContent = records.length;
+        const avg = records.length > 0 ? Math.round((records.reduce((sum, r) => sum + (parseFloat(r.totalScore) || 0), 0) / records.length / 10) * 100) : 0;
+        document.getElementById('detail-avg').textContent = avg + '%';
+        document.getElementById('detail-time').textContent = Math.round(records.length * 10 / 60 * 10) / 10 + 'h';
+        
+        document.getElementById('detail-records').innerHTML = records.slice().reverse().slice(0, 5).map(r => `
+          <div class="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
+            <div><p class="text-sm font-medium">${r.type === 'recognize' ? '识别练习' : '转译练习'}</p><p class="text-xs text-gray-400">${new Date(r.time).toLocaleDateString('zh-CN')}</p></div>
+            <span class="font-bold text-teal-600">${r.totalScore}分</span>
+          </div>
+        `).join('');
+        
+        this.drawRadarChart(records);
+        this.drawTrendChart(records);
+      },
+      drawRadarChart(records) {
+        const canvas = document.getElementById('radarCanvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        canvas.width = canvas.offsetWidth;
+        canvas.height = canvas.offsetHeight;
+        const w = canvas.width, h = canvas.height, cx = w/2, cy = h/2, radius = Math.min(w,h)/2 - 40;
+        ctx.clearRect(0, 0, w, h);
+        
+        const labels = ['概念识别', '形态转译', '知识广度', '概念精准', '思维稳定'];
+        const angleStep = (Math.PI * 2) / labels.length;
+        
+        ctx.strokeStyle = '#e5e7eb';
+        ctx.lineWidth = 1;
+        for (let r = 1; r <= 5; r++) {
+          ctx.beginPath();
+          for (let i = 0; i <= labels.length; i++) {
+            const angle = i * angleStep - Math.PI/2;
+            const x = cx + Math.cos(angle) * (radius * r / 5);
+            const y = cy + Math.sin(angle) * (radius * r / 5);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+        
+        ctx.fillStyle = '#6b7280';
+        ctx.font = '12px sans-serif';
+        ctx.textAlign = 'center';
+        labels.forEach((label, i) => {
+          const angle = i * angleStep - Math.PI/2;
+          const x = cx + Math.cos(angle) * (radius + 20);
+          const y = cy + Math.sin(angle) * (radius + 20);
+          ctx.fillText(label, x, y + 4);
+        });
+        
+        const recog = records.filter(r => r.type === 'recognize');
+        const trans = records.filter(r => r.type === 'translate');
+        const recogAvg = recog.length > 0 ? (recog.reduce((s, r) => s + parseFloat(r.totalScore), 0) / recog.length / 10 * 5) : 0;
+        const transAvg = trans.length > 0 ? (trans.reduce((s, r) => s + parseFloat(r.totalScore), 0) / trans.length / 10 * 5) : 0;
+        
+        const allThemes = new Set(records.flatMap(r => r.details?.map(d => d.theme) || []));
+        const breadth = Math.min(allThemes.size / 5 * 5, 5);
+        
+        const wrongCount = this.data.wrongQuestions.filter(w => w.account === this.currentStudentDetail).length;
+        const totalAns = records.reduce((s, r) => s + r.total, 0);
+        const precision = totalAns > 0 ? Math.max(0, 5 - (wrongCount / totalAns * 5)) : 0;
+        
+        const recentScores = records.slice(-10).map(r => parseFloat(r.totalScore) / 10);
+        const mean = recentScores.reduce((a,b)=>a+b,0) / recentScores.length || 0;
+        const variance = recentScores.reduce((s,v)=>s+Math.pow(v-mean,2),0) / recentScores.length || 0;
+        const std = Math.sqrt(variance);
+        const stability = Math.max(0, Math.min(5, (1 - std) * 5));
+        
+        const data = [recogAvg, transAvg, breadth, precision, stability];
+        
+        ctx.fillStyle = 'rgba(13, 148, 136, 0.2)';
+        ctx.strokeStyle = '#0d9488';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        data.forEach((val, i) => {
+          const angle = i * angleStep - Math.PI/2;
+          const x = cx + Math.cos(angle) * (radius * val / 5);
+          const y = cy + Math.sin(angle) * (radius * val / 5);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      },
+      drawTrendChart(records) {
+        const canvas = document.getElementById('trendCanvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        canvas.width = canvas.offsetWidth;
+        canvas.height = canvas.offsetHeight;
+        const w = canvas.width, h = canvas.height, padding = 40;
+        ctx.clearRect(0, 0, w, h);
+        
+        if (records.length === 0) {
+          ctx.fillStyle = '#9ca3af'; ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('暂无数据', w/2, h/2); return;
+        }
+        
+        const cmiData = records.map((_, idx) => {
+          const recent = records.slice(Math.max(0, idx-4), idx+1);
+          const recog = recent.filter(r => r.type === 'recognize');
+          const trans = recent.filter(r => r.type === 'translate');
+          const rScore = recog.length ? (recog.reduce((s,r)=>s+parseFloat(r.totalScore),0)/recog.length/10) : 0;
+          const tScore = trans.length ? (trans.reduce((s,r)=>s+parseFloat(r.totalScore),0)/trans.length/10) : 0;
+          const themes = new Set(recent.flatMap(r => r.details?.map(d => d.theme) || [])).size;
+          const bonus = Math.min(themes / 5, 1);
+          return (rScore * 40 + tScore * 40 + bonus * 20);
+        });
+        
+        const maxVal = 100, minVal = 0, range = maxVal - minVal;
+        ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(padding, padding); ctx.lineTo(padding, h - padding); ctx.lineTo(w - padding, h - padding); ctx.stroke();
+        
+        ctx.strokeStyle = '#0d9488'; ctx.lineWidth = 2; ctx.beginPath();
+        const stepX = (w - 2 * padding) / (cmiData.length - 1 || 1);
+        cmiData.forEach((val, i) => {
+          const x = padding + i * stepX;
+          const y = h - padding - ((val - minVal) / range) * (h - 2 * padding);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        cmiData.forEach((val, i) => {
+          const x = padding + i * stepX;
+          const y = h - padding - ((val - minVal) / range) * (h - 2 * padding);
+          ctx.fillStyle = '#0d9488'; ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
+        });
+      },
+      exportScores() {
+        const students = this.data.users.filter(u => u.role === 'student');
+        const rows = students.map(s => {
+          const records = this.data.practiceRecords.filter(r => r.account === s.account);
+          const total = records.length;
+          const avg = total > 0 ? (records.reduce((sum, r) => sum + (parseFloat(r.totalScore) || 0), 0) / total).toFixed(1) : 0;
+          return `${s.name || s.account},${s.class || ''},${total},${avg}`;
+        });
+        const csv = '姓名,班级,练习次数,平均分\n' + rows.join('\n');
+        const blob = new Blob([csv], {type: 'text/csv;charset=utf-8;'});
+        const link = document.createElement('a'); 
+        link.href = URL.createObjectURL(blob); 
+        link.download = '学生成绩.csv'; 
+        link.click();
+      },
+
+      submitFeedback() {
+        const type = document.getElementById('feedback-type').value;
+        const content = document.getElementById('feedback-content').value.trim();
+        const email = document.getElementById('feedback-email').value.trim();
+        if (!content) { alert('请输入反馈内容'); return; }
+        const subject = encodeURIComponent(`[概念训练系统反馈] ${type}`);
+        const body = encodeURIComponent(`反馈类型：${type}\n\n反馈内容：\n${content}\n\n联系邮箱：${email || '未填写'}\n\n来自用户：${this.currentUser ? this.currentUser.account : '游客'}`);
+        window.location.href = `mailto:621728140@qq.com?subject=${subject}&body=${body}`;
+      }
+,
+
+      renderAuthCodePage() {
+        const list = document.getElementById('auth-code-list');
+        const codes = this.data.authCodes || [];
+        document.getElementById('auth-code-count').textContent = `共 ${codes.length} 个`;
+        if (codes.length === 0) { list.innerHTML = '<div class="text-center text-gray-400 py-4 text-sm">暂无授权码</div>'; return; }
+        list.innerHTML = codes.slice().reverse().map((ac, i) => {
+          const isDefault = ac.code === '621728140';
+          const statusClass = isDefault ? 'tag-green' : (ac.used ? 'tag-gray' : 'tag-orange');
+          const statusText = isDefault ? '永久有效' : (ac.used ? '已使用' : '未使用');
+          const usedInfo = ac.used ? `<span class="text-xs text-gray-400">使用者：${ac.usedBy || '未知'} · ${ac.usedAt ? new Date(ac.usedAt).toLocaleString('zh-CN') : ''}</span>` : '';
+          const createdInfo = `<span class="text-xs text-gray-400">创建：${ac.createdBy || 'system'} · ${ac.createdAt ? new Date(ac.createdAt).toLocaleString('zh-CN') : ''}</span>`;
+          return `<div class="flex justify-between items-center p-3 bg-gray-50 rounded-lg"><div><div class="flex items-center gap-2"><span class="font-mono font-bold text-gray-800">${ac.code}</span><span class="tag ${statusClass}">${statusText}</span></div><div class="mt-1">${usedInfo}${usedInfo ? '<br>' : ''}${createdInfo}</div></div>${!isDefault && !ac.used ? `<button onclick="APP.deleteAuthCode('${ac.code}')" class="text-gray-400 hover:text-red-500 text-sm"><i class="fa-solid fa-trash"></i></button>` : ''}</div>`;
+        }).join('');
+      },
+
+      generateAuthCode() {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let code = '';
+        for (let i = 0; i < 8; i++) code += chars.charAt(Math.floor(Math.random() * chars.length));
+        if (!this.data.authCodes) this.data.authCodes = [];
+        if (this.data.authCodes.find(ac => ac.code === code)) { this.generateAuthCode(); return; }
+        this.data.authCodes.push({code, createdBy: this.currentUser ? this.currentUser.account : 'system', createdAt: new Date().toISOString(), used: false});
+        this.saveData();
+        alert(`授权码已生成：${code}`);
+        this.renderAuthCodePage();
+      },
+
+      deleteAuthCode(code) {
+        if (!confirm('确定删除该授权码吗？')) return;
+        const idx = this.data.authCodes.findIndex(ac => ac.code === code);
+        if (idx >= 0) { this.data.authCodes.splice(idx, 1); this.saveData(); this.renderAuthCodePage(); }
+      }
+    };
+
+    document.addEventListener('DOMContentLoaded', () => { APP.init(); });
+  </script>
+</body>
+</html>
